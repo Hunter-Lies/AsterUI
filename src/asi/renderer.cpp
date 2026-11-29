@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -126,48 +128,117 @@ bool EnsureDevice(IDXGISwapChain* swapChain) {
     return true;
 }
 
-bool CompileShaders() {
+void LogShaderFailure(
+    const char* stage,
+    HRESULT result,
+    ID3DBlob* errors) {
+    char header[160] = {};
+    std::snprintf(
+        header,
+        sizeof(header),
+        "AsterUI %s shader failed (HRESULT=0x%08X)",
+        stage,
+        static_cast<unsigned int>(result));
+    std::string message = header;
+    if (errors != nullptr && errors->GetBufferSize() != 0) {
+        message += ": ";
+        message.append(
+            static_cast<const char*>(errors->GetBufferPointer()),
+            errors->GetBufferSize());
+    }
+    Log::Error(message);
+}
+
+bool TryCompileShaderPair(
+    const char* vertexProfile,
+    const char* pixelProfile) {
     UINT flags = D3DCOMPILE_ENABLE_STRICTNESS;
     ComPtr<ID3DBlob> vertexBlob;
     ComPtr<ID3DBlob> pixelBlob;
     ComPtr<ID3DBlob> errors;
-    if (FAILED(D3DCompile(
+    HRESULT result = D3DCompile(
             kShaderSource,
             sizeof(kShaderSource) - 1,
             "AsterUI.hlsl",
             nullptr,
             nullptr,
             "VSMain",
-            "vs_5_0",
+            vertexProfile,
             flags,
             0,
             &vertexBlob,
-            &errors)) ||
-        FAILED(D3DCompile(
+            &errors);
+    if (FAILED(result)) {
+        LogShaderFailure("vertex compilation", result, errors.Get());
+        return false;
+    }
+
+    errors.Reset();
+    result = D3DCompile(
             kShaderSource,
             sizeof(kShaderSource) - 1,
             "AsterUI.hlsl",
             nullptr,
             nullptr,
             "PSMain",
-            "ps_5_0",
+            pixelProfile,
             flags,
             0,
             &pixelBlob,
-            &errors))) {
-        Log::Error("AsterUI shader compilation failed");
+            &errors);
+    if (FAILED(result)) {
+        LogShaderFailure("pixel compilation", result, errors.Get());
         return false;
     }
-    return SUCCEEDED(g_device->CreateVertexShader(
-               vertexBlob->GetBufferPointer(),
-               vertexBlob->GetBufferSize(),
-               nullptr,
-               &g_vertexShader)) &&
-        SUCCEEDED(g_device->CreatePixelShader(
-               pixelBlob->GetBufferPointer(),
-               pixelBlob->GetBufferSize(),
-               nullptr,
-               &g_pixelShader));
+
+    ComPtr<ID3D11VertexShader> vertexShader;
+    result = g_device->CreateVertexShader(
+        vertexBlob->GetBufferPointer(),
+        vertexBlob->GetBufferSize(),
+        nullptr,
+        &vertexShader);
+    if (FAILED(result)) {
+        LogShaderFailure("vertex creation", result, nullptr);
+        return false;
+    }
+
+    ComPtr<ID3D11PixelShader> pixelShader;
+    result = g_device->CreatePixelShader(
+        pixelBlob->GetBufferPointer(),
+        pixelBlob->GetBufferSize(),
+        nullptr,
+        &pixelShader);
+    if (FAILED(result)) {
+        LogShaderFailure("pixel creation", result, nullptr);
+        return false;
+    }
+
+    g_vertexShader = vertexShader;
+    g_pixelShader = pixelShader;
+    Log::Info(
+        std::string("AsterUI shader pipeline ready: ") +
+        vertexProfile + " + " + pixelProfile);
+    return true;
+}
+
+bool CompileShaders() {
+    const D3D_FEATURE_LEVEL featureLevel = g_device->GetFeatureLevel();
+    Log::Info(
+        "AsterUI D3D feature level: " +
+        std::to_string(static_cast<unsigned int>(featureLevel)));
+
+    if (featureLevel >= D3D_FEATURE_LEVEL_11_0 &&
+        TryCompileShaderPair("vs_5_0", "ps_5_0")) {
+        return true;
+    }
+
+    Log::Warn("Shader Model 5.0 unavailable; retrying with Shader Model 4.0");
+    if (TryCompileShaderPair("vs_4_0", "ps_4_0")) {
+        return true;
+    }
+
+    Log::Error("AsterUI shader pipeline creation failed");
+    return false;
 }
 
 bool CreatePipeline() {

@@ -9,6 +9,8 @@
 - Aligned CEF rendering with physical game pixels for a 1:1 shared-frame output.
 - Simplified waypoint teleport to resolve ground synchronously and avoid high-altitude fallback.
 - Added clearer player, vehicle, teleport, world, and architecture reference pages.
+- Added automatic Shader Model 4.0 fallback when the game D3D11 device cannot create Shader Model 5.0 pipelines.
+- Added D3D feature-level, shader compilation, and shader creation diagnostics to the AsterUI log.
 
 ## 1.1.7 - Public engineering baseline
 
