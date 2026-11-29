@@ -1,6 +1,6 @@
-# AsterUI 1.1.8
+# AsterUI 1.1.9
 
-Demo 与公开文档更新。
+D3D 兼容性修复与公开文档更新。
 
 ## 游戏支持
 
@@ -16,6 +16,8 @@ Demo 与公开文档更新。
 - 稳定 C ABI v1 与 C++ 包装头文件。
 - JavaScript 通讯声明、浏览器 mock 和公开示例。
 - 本地资源策略与按需启用的 loopback 热重载。
+- 当游戏设备无法创建 Shader Model 5.0 时，自动回退到 Shader Model 4.0。
+- AsterUI 日志新增 D3D Feature Level、Shader 编译和创建错误诊断。
 
 ## 演示
 
