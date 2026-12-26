@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AsterUI">
-  <rect width="128" height="128" rx="28" fill="#3f8a70"/>
-  <g fill="none" stroke="#f3fbf7" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M64 34 36 96"/>
-    <path d="M64 34 92 96"/>
-    <path d="M46 77 82 77" stroke-width="10"/>
-  </g>
+  <!-- Lettermark derived from the Unbounded typeface (SIL Open Font License 1.1). -->
+  <rect width="128" height="128" rx="26" fill="#0e201b"/>
+  <path transform="translate(27.08,96.36) scale(0.07562,-0.07562)" d="M227.1993408203125 135.2005615234375V320.9993896484375H740.7994995117188V135.2005615234375ZM642.3983154296875 750 977.5986938476562 0H729.4003295898438L456.79949951171875 648.80078125H519.79931640625L247.198486328125 0H-0.9998779296875L334.20050048828125 750Z" fill="#f2faf6"/>
+  <path d="M99 15C100.4 24.4 103.1 27.1 112.5 28.5C103.1 29.9 100.4 32.6 99 42C97.6 32.6 94.9 29.9 85.5 28.5C94.9 27.1 97.6 24.4 99 15Z" fill="#7fe3bf"/>
 </svg>
