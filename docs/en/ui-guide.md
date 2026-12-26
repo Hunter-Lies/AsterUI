@@ -136,9 +136,9 @@ window.asterui.__mock.sent()
 
 Use the mock to develop layout and interaction without starting GTA V.
 
-## 7. Localhost hot reload
+## 7. Local preview
 
-Use `examples/vite-starter` as a starting point:
+`examples/vite-starter` can be used for browser-side development:
 
 ```powershell
 cd examples/vite-starter
@@ -146,28 +146,21 @@ npm install
 npm run dev
 ```
 
-Enable the exact loopback origin in the installed `AsterUI.json`:
-
-```json
-{
-  "development": {
-    "enabled": true,
-    "allowedOrigins": ["http://127.0.0.1:5173"]
-  }
-}
-```
-
-The matching WebSocket origin is allowed for HMR. Keep development mode
-disabled in released packages.
+Open `http://127.0.0.1:5173` in your browser. In-game only loads local pages
+under `AsterUI/ui`; loading localhost pages in the game is not supported in this
+version.
 
 ## 8. Debugging
 
 - If `window.asterui` is missing, wait for `asterui:ready`.
-- If preview works but the game page is blank, check asset paths and the host
-  log for blocked resources.
-- Use `console.log` and the `AsterUI.Host.log` console forwarding.
-- Test with the same browser dimensions used by the plugin.
-- Do not add network dependencies; production mode blocks them.
+- If preview works but the game page is blank, check relative asset paths, the
+  `index.html` entry, and the startup log in `AsterUI/AsterUI.log`.
+- Page `console` output is forwarded to the plugin log.
+- If no state arrives, confirm the request and response event names match.
+- If clicks do not reach the page, check focus and whether the control is inside
+  the viewport.
+- For latency or frame pacing issues, enable `latencyProbe`; see
+  [Configuration](/en/configuration).
 
 ## 9. Packaging a UI
 
@@ -178,7 +171,7 @@ AsterUI/ui/<page-name>/
 ```
 
 Include all CSS, JavaScript, images, and fonts as relative local assets. Avoid
-absolute machine paths and development-only localhost URLs.
+remote CDNs, absolute machine paths, and development-only localhost URLs.
 
 The plugin chooses the page URL. AsterUI does not automatically
 discover pages or define a menu entry.
@@ -197,6 +190,6 @@ Inside AsterUI UI documentation:
 
 - HTML/CSS/JavaScript authoring
 - bridge lifecycle and communication
-- browser preview and HMR
-- asset layout and resource policy
+- browser preview and latency testing
+- asset layout
 - rendering, input, and debugging behavior

@@ -1,10 +1,10 @@
 {
-  "maxFps": 60,
-  "uiGpu": false,
+  "maxFps": 240,
+  "uiGpu": true,
+  "sharedTexture": true,
+  "presentHook": "self",
   "maxBrowsers": 8,
-  "logLevel": "info",
-  "development": {
-    "enabled": false,
-    "allowedOrigins": []
-  }
+  "latencyProbe": false,
+  "latencyPage": false,
+  "latencyPageSeconds": 120
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "common/protocol.h"
-#include "common/shared_frame.h"
+#include "common/frame_store.h"
 
 #include <cstdint>
 #include <memory>
@@ -24,9 +24,6 @@ struct BrowserRecord {
     bool loaded = false;
     int32_t layer = 0;
     float opacity = 1.0f;
-    uint32_t mappingGeneration = 0;
-    std::wstring mappingName;
-    std::shared_ptr<SharedFrame> frame;
 };
 
 struct RenderBrowser {
@@ -60,10 +57,8 @@ void HostLog(int level, const char* message);
 std::vector<RenderBrowser> VisibleBrowsers();
 uint32_t FocusedBrowserId();
 std::shared_ptr<BrowserRecord> FindBrowser(uint32_t id);
-std::shared_ptr<SharedFrame> FrameFor(uint32_t id);
+std::shared_ptr<FrameStore> FrameFor(uint32_t id);
 
-void OnHostReady();
-void OnHostDisconnected();
 void HandleHostMessage(const std::string& json);
 void SetHostConnected(bool connected);
 

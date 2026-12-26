@@ -1,7 +1,6 @@
 #pragma once
 
-#include "common/shared_frame.h"
-#include "host/request_policy.h"
+#include "common/frame_store.h"
 
 #include "include/cef_browser.h"
 #include "include/cef_client.h"
@@ -10,7 +9,6 @@
 #include "include/cef_load_handler.h"
 #include "include/cef_render_handler.h"
 #include "include/cef_request_handler.h"
-#include "include/cef_resource_request_handler.h"
 
 #include <atomic>
 #include <functional>
@@ -18,14 +16,12 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
-#include <vector>
 
-namespace asterui::host {
+namespace asterui::nui {
 
 struct BrowserState {
     uint32_t id = 0;
     std::string url;
-    std::wstring mapping;
     uint32_t width = 0;
     uint32_t height = 0;
     bool visible = false;
@@ -33,10 +29,14 @@ struct BrowserState {
     int layer = 0;
     float opacity = 1.0f;
     bool loaded = false;
+    bool sharedTexture = false;
+    uint32_t fallbackCount = 0;
     std::atomic<uint64_t> pageBeatMs = 0;
     std::atomic<uint64_t> lastRecoveryMs = 0;
+    std::atomic<uint64_t> browserCreatedMs = 0;
+    std::atomic<uint32_t> acceleratedPaintCount = 0;
     uint64_t createdAtMs = 0;
-    SharedFrame frame;
+    std::shared_ptr<FrameStore> frame = std::make_shared<FrameStore>();
     CefRefPtr<CefBrowser> browser;
 };
 
@@ -47,8 +47,7 @@ class BrowserClient final : public CefClient,
                             public CefLoadHandler,
                             public CefRenderHandler,
                             public CefRequestHandler,
-                            public CefDisplayHandler,
-                            public CefResourceRequestHandler {
+                            public CefDisplayHandler {
 public:
     BrowserClient(BrowserManager* manager, std::shared_ptr<BrowserState> state)
         : manager_(manager), state_(std::move(state)) {}
@@ -59,24 +58,7 @@ public:
     CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
 
-    CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
-        CefRefPtr<CefBrowser> browser,
-        CefRefPtr<CefFrame> frame,
-        CefRefPtr<CefRequest> request,
-        bool isNavigation,
-        bool isDownload,
-        const CefString& requestInitiator,
-        bool& disableDefaultHandling) override;
-    CefResourceRequestHandler::ReturnValue OnBeforeResourceLoad(
-        CefRefPtr<CefBrowser> browser,
-        CefRefPtr<CefFrame> frame,
-        CefRefPtr<CefRequest> request,
-        CefRefPtr<CefCallback> callback) override;
-
     void GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect) override;
-    bool GetScreenInfo(
-        CefRefPtr<CefBrowser> browser,
-        CefScreenInfo& screenInfo) override;
     void OnPaint(
         CefRefPtr<CefBrowser> browser,
         PaintElementType type,
@@ -84,6 +66,11 @@ public:
         const void* buffer,
         int width,
         int height) override;
+    void OnAcceleratedPaint(
+        CefRefPtr<CefBrowser> browser,
+        PaintElementType type,
+        const RectList& dirtyRects,
+        const CefAcceleratedPaintInfo& info) override;
 
     void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
     void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
@@ -133,25 +120,24 @@ private:
     BrowserManager* manager_ = nullptr;
     std::shared_ptr<BrowserState> state_;
     bool loggedMismatch_ = false;
-    bool loggedScreenInfo_ = false;
+    bool loggedIngestFailure_ = false;
     IMPLEMENT_REFCOUNTING(BrowserClient);
 };
 
+// All methods must be called on the CEF UI thread except FrameFor() and
+// Execute(), which may be called from any thread.
 class BrowserManager {
 public:
     using Sender = std::function<void(const std::string&)>;
 
-    BrowserManager(
-        std::string uiRoot,
-        int maxFps,
-        std::vector<std::string> developmentOrigins,
-        Sender sender)
+    BrowserManager(std::string uiRoot, int maxFps, bool sharedTexture, Sender sender)
         : uiRoot_(std::move(uiRoot)),
           maxFps_(maxFps),
-          requestPolicy_(uiRoot_, developmentOrigins),
+          sharedTexture_(sharedTexture),
           sender_(std::move(sender)) {}
     ~BrowserManager();
 
+    void Execute(const std::string& command);
     bool Create(const std::string& command);
     bool UpdateState(const std::string& command);
     bool Navigate(const std::string& command);
@@ -160,16 +146,21 @@ public:
     bool Destroy(const std::string& command);
     void CloseAll();
 
-    void Notify(const std::string& json);
-    void BrowserClosed(uint32_t id);
-    void SendLoaded(uint32_t id, bool loaded, const std::string& error = {});
+    void SendBeginFrame();
     void CheckHealth();
+
+    void Notify(const std::string& json);
+    void BrowserClosed(uint32_t id, CefRefPtr<CefBrowser> browser);
+    void SendLoaded(uint32_t id, bool loaded, const std::string& error = {});
     void ScheduleRecovery(uint32_t id, int delayMs, const std::string& reason);
+    void ScheduleSoftwareFallback(uint32_t id, const std::string& reason);
+    void RecreateAsSoftware(uint32_t id, const std::string& reason);
 
     size_t Count();
-    bool IsRequestAllowed(const std::string& url, bool isNavigation) const;
+    std::shared_ptr<FrameStore> FrameFor(uint32_t id);
 
 private:
+    void StartBrowser(const std::shared_ptr<BrowserState>& state);
     void DispatchToJs(
         const std::shared_ptr<BrowserState>& state,
         const std::string& name,
@@ -178,13 +169,15 @@ private:
 
     std::string uiRoot_;
     int maxFps_ = 60;
-    RequestPolicy requestPolicy_;
+    bool sharedTexture_ = false;
     Sender sender_;
     std::unordered_map<uint32_t, std::shared_ptr<BrowserState>> browsers_;
     std::unordered_map<uint32_t, CefRefPtr<BrowserClient>> clients_;
+    std::mutex frameMutex_;
+    std::unordered_map<uint32_t, std::shared_ptr<FrameStore>> frames_;
     std::shared_ptr<std::atomic<bool>> lifetime_ =
         std::make_shared<std::atomic<bool>>(true);
     std::mutex sendMutex_;
 };
 
-}  // namespace asterui::host
+}  // namespace asterui::nui

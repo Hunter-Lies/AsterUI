@@ -20,7 +20,7 @@ language switching. It is launched by the included demo plugin.
 
 ## vite-starter
 
-Localhost Vite setup for HMR development.
+Vite setup for browser-side development and preview.
 
 The examples focus on UI authoring. Plugin/native implementation is outside
 the UI tutorial scope.

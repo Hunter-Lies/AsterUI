@@ -6,11 +6,14 @@
 #include "include/cef_v8.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 
 namespace asterui::host {
 
 namespace {
+
+std::atomic<bool> g_disableGpu{true};
 
 constexpr char kBridgeScript[] = R"JS(
 (function () {
@@ -179,6 +182,32 @@ private:
 };
 
 }  // namespace
+
+void ConfigureRenderer(bool gpu) {
+    g_disableGpu.store(!gpu);
+}
+
+void AsterUiApp::OnBeforeCommandLineProcessing(
+    const CefString& process_type,
+    CefRefPtr<CefCommandLine> command_line) {
+    if (!command_line || !process_type.empty()) {
+        return;
+    }
+    command_line->AppendSwitch("allow-file-access-from-files");
+    command_line->AppendSwitch("disable-background-networking");
+    command_line->AppendSwitch("disable-component-update");
+    command_line->AppendSwitch("disable-sync");
+    command_line->AppendSwitch("disable-default-apps");
+    command_line->AppendSwitch("no-first-run");
+    command_line->AppendSwitch("no-pings");
+    command_line->AppendSwitch("metrics-recording-only");
+    command_line->AppendSwitch("disable-domain-reliability");
+    command_line->AppendSwitch("disable-features=OptimizationHints,MediaRouter,Translate");
+    if (g_disableGpu.load()) {
+        command_line->AppendSwitch("disable-gpu");
+        command_line->AppendSwitch("disable-gpu-compositing");
+    }
+}
 
 void AsterUiApp::OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar) {
     if (registrar) {

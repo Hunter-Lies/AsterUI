@@ -4,14 +4,17 @@ layout: home
 hero:
   name: AsterUI
   text: Build game UI with HTML
-  tagline: Local HTML/CSS/JavaScript UI runtime for Grand Theft Auto V Legacy Edition on Windows Story Mode. Pages own interaction; plugins own application logic.
+  tagline: Local HTML/CSS/JavaScript UI runtime for Grand Theft Auto V Legacy Edition Story Mode on Windows. CEF runs in-process inside the game and draws pages directly onto the game swap chain through a GPU shared texture.
   actions:
     - theme: brand
       text: Get started
       link: /en/getting-started
     - theme: alt
-      text: Full UI guide
-      link: /en/ui-guide
+      text: Configuration
+      link: /en/configuration
+    - theme: alt
+      text: Changelog
+      link: /en/changelog
     - theme: alt
       text: GitHub
       link: https://github.com/Hunter-Lies/AsterUI
@@ -19,17 +22,28 @@ hero:
     src: /logo.svg
     alt: AsterUI
 features:
-  - title: UI focused
-    details: Pages own layout, animation, and interaction. Native calls, hotkeys, and game features belong to the plugin.
+  - title: In-process engine
+    details: The CEF browser process runs inside AsterUI.asi and draws straight onto the game swap chain. No separate UI process and no cross-process frame copies.
+  - title: GPU shared texture
+    details: CEF's accelerated frames reach the game's D3D11 device through a shared texture, with automatic software-frame fallback when unavailable.
+  - title: Low latency
+    details: The game Present drives UI frames (up to 240 FPS) and input is posted in-process, for roughly 14-16 ms click-to-pixel latency.
+  - title: Multi-GPU ready
+    details: Rendering always uses the game's own device and adapter. Auxiliary swap chains are ignored and shared-texture failures fall back to software frames.
   - title: JSON bridge
-    details: Use on, off, and emit on window.asterui to exchange structured events.
-  - title: Local first
-    details: Production resources are local-only. Development mode permits exact loopback origins for HMR.
-  - title: Previewable
-    details: Develop in a normal browser with sdk/js/mock.js, then validate inside the game CEF runtime.
-  - title: Fullscreen ready
-    details: The demo supports exclusive fullscreen, borderless fullscreen, and windowed mode.
+    details: Exchange structured events between pages and plugins with window.asterui on, off, and emit. Application logic stays in the plugin.
+  - title: Previewable · Fullscreen
+    details: Develop in a normal browser with sdk/js/mock.js. Supports exclusive fullscreen, borderless fullscreen, and windowed mode.
 ---
+
+<p class="aui-chips">
+  <span>In-process CEF</span>
+  <span>GPU shared texture</span>
+  <span>Low latency</span>
+  <span>Multi-GPU ready</span>
+  <span>Software fallback</span>
+  <span>Fullscreen</span>
+</p>
 
 ## Minimal bridge example
 
@@ -43,11 +57,22 @@ window.addEventListener("asterui:ready", () => {
 });
 ```
 
+## What's new in 1.2.0
+
+- The UI engine now runs in-process with GPU shared-texture rendering: sharper output and more responsive interaction.
+- Click-to-pixel latency drops from about 18-26 ms to about 14-16 ms, and UI frames follow the game present rate (up to 240).
+- New self-installed Present hook; the ScriptHookV present callback remains available as a compatibility mode.
+- Fixed dropped rapid clicks, UI slowing down after repeated clicks, and leaked resources after closing pages.
+- Hardened for multi-GPU and hybrid laptops, with automatic software-frame fallback.
+- Added optional `latencyProbe` / `latencyPage` diagnostics (off by default).
+
+[Read the full changelog →](/en/changelog)
+
 ## Development path
 
 1. Copy `examples/hello-overlay` to `AsterUI/ui/my-ui/`.
 2. Preview in Chrome with `sdk/js/mock.js`.
-3. Validate interaction with Vite and local hot reload.
+3. Load the page in-game and wait for `asterui:ready`.
 4. Ship the page with all local assets.
 
 [Build your first page →](/en/getting-started)

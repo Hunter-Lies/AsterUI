@@ -5,8 +5,10 @@ const base = "/AsterUI/";
 
 const zhNav = [
   { text: "指南", link: "/getting-started" },
+  { text: "配置", link: "/configuration" },
   { text: "通讯", link: "/js-api" },
   { text: "架构", link: "/architecture" },
+  { text: "更新日志", link: "/changelog" },
   { text: "GitHub", link: github }
 ];
 
@@ -22,23 +24,27 @@ const zhSidebar = [
     text: "开发",
     items: [
       { text: "JavaScript 通讯", link: "/js-api" },
-      { text: "预览与热重载", link: "/development" }
+      { text: "预览与调试", link: "/development" }
     ]
   },
   {
     text: "参考",
     items: [
       { text: "架构与边界", link: "/architecture" },
+      { text: "配置说明", link: "/configuration" },
       { text: "故障排查", link: "/troubleshooting" },
-      { text: "打包说明", link: "/packaging" }
+      { text: "打包说明", link: "/packaging" },
+      { text: "更新日志", link: "/changelog" }
     ]
   }
 ];
 
 const enNav = [
   { text: "Guide", link: "/en/getting-started" },
+  { text: "Config", link: "/en/configuration" },
   { text: "Bridge", link: "/en/js-api" },
   { text: "Architecture", link: "/en/architecture" },
+  { text: "Changelog", link: "/en/changelog" },
   { text: "GitHub", link: github }
 ];
 
@@ -54,15 +60,17 @@ const enSidebar = [
     text: "Develop",
     items: [
       { text: "JavaScript bridge", link: "/en/js-api" },
-      { text: "Preview and HMR", link: "/en/development" }
+      { text: "Preview and debugging", link: "/en/development" }
     ]
   },
   {
     text: "Reference",
     items: [
       { text: "Architecture and scope", link: "/en/architecture" },
+      { text: "Configuration", link: "/en/configuration" },
       { text: "Troubleshooting", link: "/en/troubleshooting" },
-      { text: "Packaging", link: "/en/packaging" }
+      { text: "Packaging", link: "/en/packaging" },
+      { text: "Changelog", link: "/en/changelog" }
     ]
   }
 ];
@@ -70,7 +78,7 @@ const enSidebar = [
 export default defineConfig({
   lang: "zh-CN",
   title: "AsterUI",
-  description: "Local HTML/CSS/JavaScript UI runtime for GTA V Legacy Edition",
+  description: "In-process CEF + GPU shared-texture HTML/CSS/JavaScript UI runtime for GTA V Legacy Edition",
   base,
   cleanUrls: true,
   lastUpdated: true,
@@ -83,7 +91,7 @@ export default defineConfig({
       label: "简体中文",
       lang: "zh-CN",
       title: "AsterUI",
-      description: "GTA V 传承版本地 HTML UI 运行时",
+      description: "GTA V 传承版进程内 CEF + GPU 共享纹理 HTML UI 运行时",
       themeConfig: {
         nav: zhNav,
         sidebar: zhSidebar,
@@ -98,7 +106,7 @@ export default defineConfig({
       lang: "en",
       link: "/en/",
       title: "AsterUI",
-      description: "Local HTML UI runtime for GTA V Legacy Edition",
+      description: "In-process CEF + GPU shared-texture HTML UI runtime for GTA V Legacy Edition",
       themeConfig: {
         nav: enNav,
         sidebar: enSidebar,
@@ -123,7 +131,7 @@ export default defineConfig({
       text: "编辑此页"
     },
     footer: {
-      message: "MIT licensed · UI runtime for local single-player overlays",
+      message: "MIT licensed · In-process CEF + GPU shared-texture UI runtime for GTA V Legacy",
       copyright: "Copyright © 2026 AsterUI contributors"
     }
   }

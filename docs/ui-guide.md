@@ -118,7 +118,9 @@ Mock 提供相同的 `on`、`off`、`emit`，并触发 `asterui:ready`。
 window.asterui.__mock.sent()
 ```
 
-## 7. Vite 热重载
+## 7. 本地预览
+
+可以使用 `examples/vite-starter` 在浏览器中做本地开发：
 
 ```powershell
 cd examples/vite-starter
@@ -126,25 +128,16 @@ npm install
 npm run dev
 ```
 
-在游戏安装目录的 `AsterUI/AsterUI.json` 中启用精确来源：
-
-```json
-{
-  "development": {
-    "enabled": true,
-    "allowedOrigins": ["http://127.0.0.1:5173"]
-  }
-}
-```
-
-只有精确配置的 loopback 来源和对应 HMR WebSocket 会被允许。发布前关闭 development。
+访问 `http://127.0.0.1:5173` 预览页面。游戏内只加载 `AsterUI/ui` 下的本地页面，当前版本不支持在游戏内直接加载 localhost 页面。
 
 ## 8. 调试
 
 - `window.asterui` 不存在：等待 `asterui:ready`。
-- Chrome 正常、游戏空白：检查相对路径和 `AsterUI.Host.log`。
+- Chrome 正常、游戏空白：检查相对路径、`index.html` 入口，以及 `AsterUI/AsterUI.log` 中的初始化日志。
+- 页面脚本的 `console` 输出可通过插件日志查看。
 - 收不到状态：确认请求事件、响应事件和名称完全一致。
 - 页面接收不到点击：检查页面是否获得焦点，以及控件是否在可视区域内。
+- 延迟或刷新异常：开启 `latencyProbe` 查看日志统计，详见[配置说明](/configuration)。
 
 ## 9. 发布页面
 
@@ -154,7 +147,7 @@ npm run dev
 AsterUI/ui/<page-name>/
 ```
 
-必须包含全部本地资源，不包含 localhost 地址、机器绝对路径、缓存和日志。
+必须包含全部本地资源，不包含 localhost 地址、远程 CDN、机器绝对路径、缓存和日志。
 
 AsterUI 不自动发现页面，也不定义菜单入口。页面何时加载由插件决定。
 
@@ -166,8 +159,8 @@ AsterUI UI 教程包含：
 - 页面生命周期
 - `on/off/emit` 通讯
 - 资源路径
-- 预览、热重载和调试
-- 渲染、输入和资源策略
+- 预览、性能测试和调试
+- 渲染、输入和调试行为
 
 不包含：
 

@@ -1,49 +1,48 @@
-# UI Preview and Hot Reload
+# Preview and Debugging
 
-[中文](../development.md) | [English](development.md)
+[Chinese](../development.md) | [English](development.md)
 
 ## Static preview
 
-Open an example's `index.html` in Chrome. Include:
+Open a page's `index.html` in Chrome with the mock included:
 
 ```html
 <script src="../../sdk/js/mock.js"></script>
 ```
 
-The mock provides the same bridge methods and records outgoing events:
+Inspect emitted events:
 
 ```js
 window.asterui.__mock.sent()
 ```
 
-Use this mode for layout, animation, accessibility, and event-shape testing.
+`examples/vite-starter` can also be used for browser-side development (`npm install && npm run dev`, then open `http://127.0.0.1:5173`). In-game only loads local pages under `AsterUI/ui`; loading localhost pages in the game is not supported in this version.
 
-## Vite hot reload
+## In-game debugging
 
-From `examples/vite-starter`:
+- Page URLs are relative to `AsterUI/ui`, for example `ui/my-ui/index.html`.
+- Startup and runtime logs are in `AsterUI/AsterUI.log`; CEF's own log is `AsterUI/cef.log`.
+- Page `console` output is forwarded to the plugin log through `HostLog`.
 
-```powershell
-npm install
-npm run dev
-```
+## Latency testing
 
-The sample binds to `http://127.0.0.1:5173`.
-
-Enable that exact origin in the installed `AsterUI.json`:
+Temporarily enable in `AsterUI/AsterUI.json`:
 
 ```json
 {
-  "development": {
-    "enabled": true,
-    "allowedOrigins": ["http://127.0.0.1:5173"]
-  }
+  "latencyProbe": true,
+  "latencyPage": true,
+  "latencyPageSeconds": 60
 }
 ```
 
-The matching WebSocket origin is allowed for HMR. No other localhost port or
-LAN address is allowed unless explicitly listed.
+The `ui/latency-test/index.html` page opens automatically: hold the left mouse button to turn the screen white, move the mouse to move the red dot, hold Space to turn it yellow. Every 2 seconds the log prints:
 
-Keep development mode disabled in distributed UI packages.
+```text
+latency: paints/s=... uploads/s=... paint->present avg=... max=... ms | input n=...: input->cef=... cef->paint=... paint->present=... total avg=... max=... ms
+```
+
+Set `latencyProbe` / `latencyPage` back to `false` afterwards.
 
 ## Preview matrix
 

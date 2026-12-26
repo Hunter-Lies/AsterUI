@@ -1,29 +1,25 @@
-# Getting Started with AsterUI Pages
+# Getting started
 
 [中文](../getting-started.md) | [English](getting-started.md)
 
-This guide assumes you are making a UI page, not an ASI/RPH plugin.
-
 Target platform: **Grand Theft Auto V Legacy Edition, Windows PC, Story Mode**.
-The Enhanced Edition, FiveM, RedM, and GTA Online are not supported.
+The Enhanced Edition, FiveM, RedM and GTA Online are not supported.
 
-## Tools
+## Install the engine
 
-- A text editor or IDE.
-- A normal browser for preview.
-- Optional: Node.js for the Vite example.
+1. Put `AsterUI.asi` in the game root folder (next to `ScriptHookV.dll` and the ASI loader).
+2. Put the whole `AsterUI/` folder in the game root folder. `AsterUI.Host.exe`, `libcef.dll` and the other CEF runtime files must stay together.
+3. Optional: add `AsterUI.Demo.asi` for the F5 demo console.
+4. ScriptHookV and an ASI loader are required.
+5. Startup details are written to `AsterUI/AsterUI.log`.
 
-You do not need Visual Studio or the ScriptHookV SDK to author a UI page.
+See [Configuration](/en/configuration) for `AsterUI.json` options. The defaults work for most setups.
 
 ## Create a page
 
-Copy an example:
+This guide is for UI authors and does not require Visual Studio or the ScriptHookV SDK.
 
-```text
-examples/hello-overlay
-```
-
-Place your copy under:
+Copy `examples/hello-overlay` to:
 
 ```text
 AsterUI/ui/my-ui/
@@ -31,7 +27,7 @@ AsterUI/ui/my-ui/
 
 The entry file must be `index.html`.
 
-## First script
+## First bridge script
 
 ```js
 window.addEventListener("asterui:ready", () => {
@@ -43,28 +39,18 @@ window.addEventListener("asterui:ready", () => {
 });
 ```
 
-The plugin receives `myui:request` and may respond with:
-
-```js
-// Conceptual plugin-side event sent to the page.
-window.asterui.on("myui:state", (state) => {});
-```
-
-In the page, the event arrives through the registered callback above.
-
 ## Browser preview
-
-Include the mock before your app script:
 
 ```html
 <script src="../../sdk/js/mock.js"></script>
 <script src="app.js"></script>
 ```
 
-The mock implements `on`, `off`, and `emit` and dispatches `asterui:ready`.
+The mock implements `on`, `off`, `emit` and fires `asterui:ready`.
 
-## Next
+## Next steps
 
 - [JavaScript bridge](/en/js-api)
 - [Full UI guide](/en/ui-guide)
-- [Preview and HMR](/en/development)
+- [Configuration](/en/configuration)
+- [Troubleshooting](/en/troubleshooting)

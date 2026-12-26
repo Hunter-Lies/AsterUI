@@ -20,8 +20,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Get-Item -LiteralPath `
     (Join-Path $root 'build\AsterUI.asi'), `
-    (Join-Path $root 'build\AsterUI.Host.exe'), `
-    (Join-Path $root 'build\AsterUI.HostSmoke.exe'), `
-    (Join-Path $root 'build\AsterUI.PipeCancelSmoke.exe') |
+    (Join-Path $root 'build\AsterUI.Demo.asi'), `
+    (Join-Path $root 'build\AsterUI.Host.exe') |
     Select-Object Name, Length, LastWriteTime |
     Format-Table -AutoSize

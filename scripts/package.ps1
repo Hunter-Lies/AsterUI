@@ -65,7 +65,6 @@ Copy-Item -LiteralPath (Join-Path $cef 'CREDITS.html') `
 $runtimeArtifacts = @(
     (Join-Path $app 'cache'),
     (Join-Path $app 'AsterUI.log'),
-    (Join-Path $app 'AsterUI.Host.log'),
     (Join-Path $app 'cef.log')
 )
 foreach ($artifact in $runtimeArtifacts) {
@@ -75,13 +74,13 @@ foreach ($artifact in $runtimeArtifacts) {
 }
 
 $manifest = [System.Collections.Generic.List[string]]::new()
-$manifest.Add('AsterUI engine package')
+$manifest.Add('AsterUI 1.2.0 engine package')
 $manifest.Add('Generated: ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))
 $manifest.Add('')
 Get-ChildItem -LiteralPath $dist -Recurse -File |
     Sort-Object FullName |
     ForEach-Object {
-        $relative = [System.IO.Path]::GetRelativePath($dist, $_.FullName)
+        $relative = $_.FullName.Substring($dist.Length).TrimStart('\\')
         $manifest.Add($relative)
         $manifest.Add('  ' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)
     }

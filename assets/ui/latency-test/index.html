@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AsterUI Latency Test</title>
+<style>
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    user-select: none;
+    cursor: default;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 16, 24, 0.62);
+    color: #e8eef7;
+    transition: none;
+  }
+  #stage.down {
+    background: #f4f6f8;
+    color: #101418;
+  }
+  #stage.key {
+    background: #ffcf33;
+    color: #141414;
+  }
+  #panel {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+  }
+  #panel h1 {
+    margin: 0 0 12px;
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  #panel p {
+    margin: 6px 0;
+    font-size: 18px;
+    opacity: 0.85;
+  }
+  #stats {
+    position: absolute;
+    left: 50%;
+    bottom: 9%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 36px;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    opacity: 0.9;
+  }
+  #stats b { font-size: 22px; }
+  #dot {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    border-radius: 50%;
+    background: #ff3b3b;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9);
+    pointer-events: none;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="panel">
+    <h1>延迟测试</h1>
+    <p>按住鼠标左键：整屏变白（按下即时变色）</p>
+    <p>移动鼠标：红点跟随</p>
+    <p>按住空格键：整屏变黄</p>
+  </div>
+  <div id="stats">
+    <span>按下次数 <b id="cDown">0</b></span>
+    <span>移动次数 <b id="cMove">0</b></span>
+    <span>按键次数 <b id="cKey">0</b></span>
+    <span>运行时间 <b id="clock">0.0</b> s</span>
+  </div>
+</div>
+<div id="dot"></div>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var dot = document.getElementById('dot');
+  var cDown = document.getElementById('cDown');
+  var cMove = document.getElementById('cMove');
+  var cKey = document.getElementById('cKey');
+  var clock = document.getElementById('clock');
+  var down = 0, move = 0, key = 0;
+  var started = performance.now();
+
+  function setDown(on) {
+    if (on) {
+      down++;
+      cDown.textContent = String(down);
+      stage.classList.add('down');
+    } else {
+      stage.classList.remove('down');
+    }
+  }
+  function setKey(on) {
+    if (on) {
+      key++;
+      cKey.textContent = String(key);
+      stage.classList.add('key');
+    } else {
+      stage.classList.remove('key');
+    }
+  }
+
+  window.addEventListener('mousedown', function (e) {
+    if (e.button === 0) setDown(true);
+  }, true);
+  window.addEventListener('mouseup', function (e) {
+    if (e.button === 0) setDown(false);
+  }, true);
+  window.addEventListener('mousemove', function (e) {
+    move++;
+    cMove.textContent = String(move);
+    dot.style.display = 'block';
+    dot.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
+  }, true);
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') { e.preventDefault(); setKey(true); }
+  }, true);
+  window.addEventListener('keyup', function (e) {
+    if (e.code === 'Space') { e.preventDefault(); setKey(false); }
+  }, true);
+  window.addEventListener('blur', function () { setDown(false); setKey(false); });
+
+  setInterval(function () {
+    clock.textContent = ((performance.now() - started) / 1000).toFixed(1);
+  }, 100);
+})();
+</script>
+</body>
+</html>

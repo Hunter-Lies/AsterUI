@@ -1,7 +1,8 @@
 #include "asi/input.h"
 
 #include "asi/api.h"
-#include "asi/supervisor.h"
+#include "asi/nui.h"
+#include "common/clock.h"
 #include "common/log.h"
 
 #include <nlohmann/json.hpp>
@@ -11,11 +12,9 @@
 #include <windowsx.h>
 
 #include <algorithm>
-#include <condition_variable>
-#include <deque>
-#include <mutex>
+#include <cwchar>
+#include <iterator>
 #include <string>
-#include <thread>
 
 namespace asterui::input {
 
@@ -50,18 +49,10 @@ bool Enqueue(InputEvent event);
 HWND g_window = nullptr;
 WNDPROC g_original = nullptr;
 bool g_installed = false;
-std::mutex g_queueMutex;
-std::condition_variable g_queueChanged;
-std::deque<InputEvent> g_queue;
-// Heap-owned so CRT process detach never destroys a joinable thread.
-std::thread* g_sender = nullptr;
-bool g_senderRunning = false;
 bool g_mouseDown[3] = {false, false, false};
 uint32_t g_captureBrowser = 0;
 int g_captureX = 0;
 int g_captureY = 0;
-
-constexpr size_t kMaxQueuedInput = 512;
 
 int ScaleCoordinate(int value, int sourceSize, int targetSize) {
     if (sourceSize <= 0 || targetSize <= 0) {
@@ -99,123 +90,54 @@ int Modifiers() {
     return result;
 }
 
+// Input is routed straight into the in-process CEF UI thread: the old
+// queue/sender-thread/named-pipe hop is gone.
 bool Enqueue(InputEvent event) {
-    std::lock_guard<std::mutex> lock(g_queueMutex);
-    if (!g_senderRunning) {
+    if (!nui::IsReady()) {
         return false;
     }
-    if (event.kind == EventKind::MouseMove &&
-        !g_queue.empty() &&
-        g_queue.back().kind == EventKind::MouseMove &&
-        g_queue.back().browser == event.browser) {
-        g_queue.back() = event;
-        g_queueChanged.notify_one();
-        return true;
+    nlohmann::json value = {{"type", "input"}, {"browser", event.browser}};
+    switch (event.kind) {
+    case EventKind::MouseMove:
+        value["kind"] = "mouseMove";
+        value["x"] = event.x;
+        value["y"] = event.y;
+        value["mods"] = event.mods;
+        break;
+    case EventKind::MouseButton:
+        value["kind"] = "mouseButton";
+        value["x"] = event.x;
+        value["y"] = event.y;
+        value["button"] = event.button;
+        value["up"] = event.up;
+        value["clicks"] = 1;
+        value["mods"] = event.mods;
+        break;
+    case EventKind::Wheel:
+        value["kind"] = "wheel";
+        value["x"] = event.x;
+        value["y"] = event.y;
+        value["dx"] = event.dx;
+        value["dy"] = event.dy;
+        value["mods"] = event.mods;
+        break;
+    case EventKind::Key:
+        value["kind"] = "key";
+        value["keyCode"] = event.keyCode;
+        value["scanCode"] = event.scanCode;
+        value["up"] = event.up;
+        value["mods"] = event.mods;
+        break;
+    case EventKind::Char:
+        value["kind"] = "char";
+        value["charCode"] = event.charCode;
+        value["mods"] = event.mods;
+        break;
     }
-    if (event.kind == EventKind::MouseButton) {
-        if (!event.up) {
-            g_queue.erase(
-                std::remove_if(
-                    g_queue.begin(),
-                    g_queue.end(),
-                    [&event](const InputEvent& queued) {
-                        return queued.kind == EventKind::MouseMove &&
-                            queued.browser == event.browser;
-                    }),
-                g_queue.end());
-        }
-        auto firstMove = std::find_if(
-            g_queue.begin(),
-            g_queue.end(),
-            [](const InputEvent& queued) {
-                return queued.kind == EventKind::MouseMove;
-            });
-        g_queue.insert(firstMove, event);
-        g_queueChanged.notify_one();
-        return true;
+    if (nui::LatencyProbeEnabled()) {
+        value["t0"] = NowMs();
     }
-    if (g_queue.size() >= kMaxQueuedInput) {
-        g_queue.pop_front();
-    }
-    g_queue.push_back(event);
-    g_queueChanged.notify_one();
-    return true;
-}
-
-void SenderLoop() {
-    for (;;) {
-        InputEvent event;
-        {
-            std::unique_lock<std::mutex> lock(g_queueMutex);
-            g_queueChanged.wait(lock, []() {
-                return !g_senderRunning || !g_queue.empty();
-            });
-            if (!g_senderRunning && g_queue.empty()) {
-                return;
-            }
-            event = g_queue.front();
-            g_queue.pop_front();
-        }
-        if (!supervisor::IsReady()) {
-            continue;
-        }
-
-        nlohmann::json value = {{"type", "input"}, {"browser", event.browser}};
-        switch (event.kind) {
-        case EventKind::MouseMove:
-            value["kind"] = "mouseMove";
-            value["x"] = event.x;
-            value["y"] = event.y;
-            value["mods"] = event.mods;
-            break;
-        case EventKind::MouseButton:
-            value["kind"] = "mouseButton";
-            value["x"] = event.x;
-            value["y"] = event.y;
-            value["button"] = event.button;
-            value["up"] = event.up;
-            value["clicks"] = 1;
-            value["mods"] = event.mods;
-            break;
-        case EventKind::Wheel:
-            value["kind"] = "wheel";
-            value["x"] = event.x;
-            value["y"] = event.y;
-            value["dx"] = event.dx;
-            value["dy"] = event.dy;
-            value["mods"] = event.mods;
-            break;
-        case EventKind::Key:
-            value["kind"] = "key";
-            value["keyCode"] = event.keyCode;
-            value["scanCode"] = event.scanCode;
-            value["up"] = event.up;
-            value["mods"] = event.mods;
-            break;
-        case EventKind::Char:
-            value["kind"] = "char";
-            value["charCode"] = event.charCode;
-            value["mods"] = event.mods;
-            break;
-        }
-        supervisor::Send(value.dump());
-    }
-}
-
-bool StartSender() {
-    if (g_senderRunning) {
-        return true;
-    }
-    g_senderRunning = true;
-    try {
-        g_sender = new std::thread(SenderLoop);
-        SetThreadPriority(g_sender->native_handle(), THREAD_PRIORITY_ABOVE_NORMAL);
-    } catch (const std::exception& exception) {
-        g_senderRunning = false;
-        Log::Error(std::string("input sender failed: ") + exception.what());
-        return false;
-    }
-    return true;
+    return nui::PostCommand(value.dump());
 }
 
 LRESULT CALLBACK WindowProc(
@@ -229,7 +151,7 @@ LRESULT CALLBACK WindowProc(
     }
     const uint32_t browser = api::FocusedBrowserId();
     const auto record = browser ? api::FindBrowser(browser) : nullptr;
-    if (!record || !supervisor::IsReady()) {
+    if (!record || !nui::IsReady()) {
         return CallWindowProcW(g_original, window, message, wParam, lParam);
     }
     if (message == WM_SETCURSOR) {
@@ -258,12 +180,19 @@ LRESULT CALLBACK WindowProc(
             0, 0, 0, 0, 0, 0, Modifiers()}) ? 0 : CallWindowProcW(
                 g_original, window, message, wParam, lParam);
     }
+    // Windows turns a fast second button press into WM_*BUTTONDBLCLK instead
+    // of WM_*BUTTONDOWN; treat it as a normal press so the page still receives
+    // the mousedown (hold, release, quick press again used to be swallowed).
     if (message == WM_LBUTTONDOWN || message == WM_LBUTTONUP ||
         message == WM_RBUTTONDOWN || message == WM_RBUTTONUP ||
-        message == WM_MBUTTONDOWN || message == WM_MBUTTONUP) {
+        message == WM_MBUTTONDOWN || message == WM_MBUTTONUP ||
+        message == WM_LBUTTONDBLCLK || message == WM_RBUTTONDBLCLK ||
+        message == WM_MBUTTONDBLCLK) {
         int button = 0;
-        if (message == WM_RBUTTONDOWN || message == WM_RBUTTONUP) button = 2;
-        if (message == WM_MBUTTONDOWN || message == WM_MBUTTONUP) button = 1;
+        if (message == WM_RBUTTONDOWN || message == WM_RBUTTONUP ||
+            message == WM_RBUTTONDBLCLK) button = 2;
+        if (message == WM_MBUTTONDOWN || message == WM_MBUTTONUP ||
+            message == WM_MBUTTONDBLCLK) button = 1;
         const bool up =
             message == WM_LBUTTONUP || message == WM_RBUTTONUP || message == WM_MBUTTONUP;
         if (!up) {
@@ -351,6 +280,24 @@ void EnsureWindow(void* swapChainPointer) {
     if (FAILED(swapChain->GetDesc(&description)) || !description.OutputWindow) {
         return;
     }
+    // Do not subclass Rockstar's auxiliary helper swap chains, the hook's own
+    // hidden dummy window, or hidden helper windows that are not the game's
+    // own window.
+    wchar_t className[128] = {};
+    if (GetClassNameW(
+            description.OutputWindow,
+            className,
+            static_cast<int>(std::size(className))) != 0) {
+        if (std::wcsstr(className, L"TEMPWINDOW") ||
+            std::wcsstr(className, L"RGSCD3D") ||
+            std::wcsstr(className, L"AsterUIDummy")) {
+            return;
+        }
+        if (!IsWindowVisible(description.OutputWindow) &&
+            _wcsicmp(className, L"grcWindow") != 0) {
+            return;
+        }
+    }
     g_window = description.OutputWindow;
     g_original = reinterpret_cast<WNDPROC>(
         SetWindowLongPtrW(
@@ -358,16 +305,8 @@ void EnsureWindow(void* swapChainPointer) {
             GWLP_WNDPROC,
             reinterpret_cast<LONG_PTR>(&WindowProc)));
     if (g_original) {
-        if (StartSender()) {
-            g_installed = true;
-            Log::Info("input hook installed");
-        } else {
-            SetWindowLongPtrW(
-                g_window,
-                GWLP_WNDPROC,
-                reinterpret_cast<LONG_PTR>(g_original));
-            g_original = nullptr;
-        }
+        g_installed = true;
+        Log::Info("input hook installed");
     } else {
         Log::Warn("input hook failed");
     }
@@ -380,21 +319,8 @@ void Shutdown() {
             GWLP_WNDPROC,
             reinterpret_cast<LONG_PTR>(g_original));
     }
-    {
-        std::lock_guard<std::mutex> lock(g_queueMutex);
-        g_senderRunning = false;
-        g_queue.clear();
-    }
     g_captureBrowser = 0;
     g_mouseDown[0] = g_mouseDown[1] = g_mouseDown[2] = false;
-    g_queueChanged.notify_all();
-    if (g_sender) {
-        if (g_sender->joinable()) {
-            g_sender->join();
-        }
-        delete g_sender;
-        g_sender = nullptr;
-    }
     g_window = nullptr;
     g_original = nullptr;
     g_installed = false;

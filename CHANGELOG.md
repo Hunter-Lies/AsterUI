@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 - In-process engine and GPU shared-texture rendering
+
+- Moved the CEF browser process into AsterUI.asi (the game process); AsterUI.Host.exe is now only the CEF renderer / GPU / utility subprocess.
+- Added GPU shared-texture rendering: CEF accelerated paint is copied on a private D3D11 device (game adapter) into a keyed-mutex texture and drawn directly on the game swap chain.
+- Added a self-installed DXGI swap-chain Present / Present1 hook with a ScriptHookV present-callback compatibility mode (`presentHook`: `self` | `shv`).
+- Input is posted in-process; `WM_*BUTTONDBLCLK` maps to a normal press so rapid clicks are not dropped.
+- Added automatic software-frame fallback when the shared texture is unavailable or cannot be opened on the game device.
+- Hardened for multi-GPU and hybrid laptops: auxiliary Rockstar swap-chain filtering, dummy swap-chain fallbacks (hardware 11.1 -> 11.0 -> WARP), bridge device retry (11.1 -> 11.0), adapter and feature-level logging.
+- Added optional `latencyProbe` / `latencyPage` / `latencyPageSeconds` diagnostics (off by default).
+- Fixed closed pages not calling CloseBrowser, shared-texture handles being reopened every frame, and the latency probe growing while CEF is idle.
+- Removed the old Host-process pipe / shared-memory transport and the loopback development allowlist; in-game pages load from `AsterUI/ui` only.
+- C ABI v1 unchanged.
+
 ## 1.1.9 - D3D shader compatibility
 
 - Added automatic Shader Model 4.0 fallback when the game D3D11 device cannot create Shader Model 5.0 pipelines.

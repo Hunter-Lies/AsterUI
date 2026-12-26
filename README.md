@@ -3,6 +3,7 @@
 [简体中文](README.md) | [English](README.en.md) | [文档站](https://hunter-lies.github.io/AsterUI/)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-6fae94)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.2.0-6fae94)](CHANGELOG.md)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-6fae94)](https://hunter-lies.github.io/AsterUI/)
 
 <p align="center">
@@ -11,12 +12,22 @@
 
 面向 **GTA V PC 传承版单机剧情模式（Windows）** 的本地 HTML/CSS/JavaScript UI 运行时。AsterUI 负责页面、CEF 渲染、输入和 JSON 通讯；ASI/RPH 插件负责显示页面和执行游戏功能。
 
+1.2.0 起界面引擎运行在游戏进程内，通过 GPU 共享纹理直接把页面绘制到游戏画面：点击到显示的平均延迟约 14-16ms，画面清晰、操作跟手，并针对多显卡/混合显卡笔记本做了兼容与自动回退。
+
 Demo 支持独占全屏、无边框全屏和窗口模式。
+
+## 特性
+
+- **进程内 CEF**：`AsterUI.asi` 在游戏进程内启动 CEF，`AsterUI.Host.exe` 仅作为 CEF 子进程入口。
+- **GPU 共享纹理**：CEF 合成结果经共享纹理交给游戏 D3D11 设备绘制；不可用时自动回退软件帧。
+- **自建 Present 钩子**：支持 `presentHook: "shv"` 兼容模式。
+- **低延迟跟手**：界面刷新跟随游戏 Present（最高 240 FPS），快速连续点击不丢失。
+- **本地优先**：页面从 `AsterUI/ui` 加载本地相对路径资源。
 
 ## 快速开始
 
-1. 复制 `examples/hello-overlay` 到 `AsterUI/ui/my-ui/`。
-2. 页面入口使用 `index.html`。
+1. 将 `AsterUI.asi` 与整个 `AsterUI/` 目录放到游戏根目录（需已安装 ScriptHookV 与 ASI Loader）。
+2. 复制 `examples/hello-overlay` 到 `AsterUI/ui/my-ui/`，入口使用 `index.html`。
 3. 等待桥接就绪：
 
 ```js
@@ -42,16 +53,18 @@ HTML 交互
   -> HTML 更新
 ```
 
-AsterUI 只负责页面生命周期、渲染、鼠标键盘输入、资源白名单和 JSON 事件传输。事件名称、页面启动策略、热键和游戏功能由插件定义。
+AsterUI 只负责页面生命周期、渲染、鼠标键盘输入和 JSON 事件传输。事件名称、页面启动策略、热键和游戏功能由插件定义。
 
 ## 文档
 
 - [快速开始](https://hunter-lies.github.io/AsterUI/getting-started)
 - [完整 UI 教程](https://hunter-lies.github.io/AsterUI/ui-guide)
 - [JavaScript 通讯](https://hunter-lies.github.io/AsterUI/js-api)
-- [预览与热重载](https://hunter-lies.github.io/AsterUI/development)
+- [配置说明](https://hunter-lies.github.io/AsterUI/configuration)
+- [预览与调试](https://hunter-lies.github.io/AsterUI/development)
 - [架构与边界](https://hunter-lies.github.io/AsterUI/architecture)
 - [故障排查](https://hunter-lies.github.io/AsterUI/troubleshooting)
+- [更新日志](https://hunter-lies.github.io/AsterUI/changelog)
 
 ## 示例
 
@@ -59,7 +72,7 @@ AsterUI 只负责页面生命周期、渲染、鼠标键盘输入、资源白名
 - `hello-overlay`：最小通讯示例。
 - `interactive-menu`：标签页、开关和输入。
 - `notification`：事件驱动通知。
-- `vite-starter`：localhost HMR。
+- `vite-starter`：浏览器端本地开发（Vite）。
 
 `AsterUI.Demo.asi` 只是公开 Demo 插件，不属于 UI 开发教程。
 

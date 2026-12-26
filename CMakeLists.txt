@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(AsterUI VERSION 1.1.9 LANGUAGES CXX)
+project(AsterUI VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,8 +48,6 @@ set_target_properties(cef_runtime PROPERTIES
 
 add_library(asterui_common STATIC
     src/common/log.cpp
-    src/common/pipe.cpp
-    src/common/shared_frame.cpp
 )
 target_include_directories(asterui_common PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -64,28 +62,45 @@ target_compile_definitions(asterui_common PUBLIC
 )
 target_compile_options(asterui_common PRIVATE /W4 /permissive- /EHsc /utf-8)
 
+# libcef.dll lives in <game>/AsterUI and is loaded explicitly from the CEF
+# init thread before the first delayed import is resolved.
 add_library(AsterUI SHARED
     src/asi/api.cpp
     src/asi/dllmain.cpp
     src/asi/input.cpp
+    src/asi/nui.cpp
+    src/asi/nui_browser.cpp
+    src/asi/present_hook.cpp
     src/asi/renderer.cpp
-    src/asi/supervisor.cpp
+    src/host/app.cpp
+    src/host/ui_scheme.cpp
+    src/asi/AsterUI.asi.rc
 )
 target_include_directories(AsterUI PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party"
     "${SCRIPTHOOKV_ROOT}/inc"
+    "${CEF_INCLUDE_PATH}"
 )
-target_compile_definitions(AsterUI PRIVATE AsterUI_ASI_BUILD)
+target_compile_definitions(AsterUI PRIVATE
+    AsterUI_ASI_BUILD
+    WRAPPING_CEF_SHARED
+)
 target_compile_options(AsterUI PRIVATE /W4 /permissive- /EHsc /utf-8)
 target_link_libraries(AsterUI PRIVATE
     asterui_common
+    cef_runtime
+    libcef_dll_wrapper
+    ${CEF_STANDARD_LIBS}
     "${SCRIPTHOOKV_ROOT}/lib/ScriptHookV.lib"
     d3d11
     dxgi
     d3dcompiler
     psapi
+    delayimp
 )
+target_link_options(AsterUI PRIVATE /DELAYLOAD:libcef.dll)
 set_target_properties(AsterUI PROPERTIES
     PREFIX ""
     OUTPUT_NAME "AsterUI"
@@ -94,6 +109,7 @@ set_target_properties(AsterUI PROPERTIES
 
 add_library(AsterUI.Demo SHARED
     examples/demo-plugin/main.cpp
+    examples/AsterUI.Demo.rc
 )
 target_include_directories(AsterUI.Demo PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -111,13 +127,12 @@ set_target_properties(AsterUI.Demo PROPERTIES
     SUFFIX ".asi"
 )
 
+# CEF secondary-process executable (renderer / gpu-process / utility). The
+# browser process runs in-process inside AsterUI.asi.
 add_executable(AsterUI.Host WIN32
     src/host/app.cpp
-    src/host/browser.cpp
     src/host/main.cpp
-    src/host/pipe_client.cpp
-    src/host/request_policy.cpp
-    src/host/ui_scheme.cpp
+    src/host/AsterUI.Host.rc
 )
 target_include_directories(AsterUI.Host PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -134,7 +149,6 @@ target_compile_definitions(AsterUI.Host PRIVATE
 )
 target_compile_options(AsterUI.Host PRIVATE /W4 /permissive- /EHsc /utf-8)
 target_link_libraries(AsterUI.Host PRIVATE
-    asterui_common
     cef_runtime
     libcef_dll_wrapper
     ${CEF_STANDARD_LIBS}
@@ -144,45 +158,6 @@ target_link_libraries(AsterUI.Host PRIVATE
     ole32
 )
 set_target_properties(AsterUI.Host PROPERTIES OUTPUT_NAME "AsterUI.Host")
-
-option(ASTERUI_BUILD_TESTS "Build AsterUI smoke tests" ON)
-if(ASTERUI_BUILD_TESTS)
-    add_executable(AsterUI.HostSmoke tests/host_smoke.cpp)
-    target_include_directories(AsterUI.HostSmoke PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src"
-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party"
-    )
-    target_compile_options(AsterUI.HostSmoke PRIVATE /W4 /permissive- /EHsc /utf-8)
-    target_link_libraries(AsterUI.HostSmoke PRIVATE asterui_common)
-    set_target_properties(AsterUI.HostSmoke PROPERTIES
-        OUTPUT_NAME "AsterUI.HostSmoke")
-
-    add_executable(AsterUI.PipeCancelSmoke tests/pipe_cancel.cpp)
-    target_include_directories(AsterUI.PipeCancelSmoke PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src"
-    )
-    target_compile_options(AsterUI.PipeCancelSmoke PRIVATE /W4 /permissive- /EHsc /utf-8)
-    target_link_libraries(AsterUI.PipeCancelSmoke PRIVATE asterui_common)
-    set_target_properties(
-        AsterUI.PipeCancelSmoke
-        PROPERTIES OUTPUT_NAME "AsterUI.PipeCancelSmoke")
-
-    add_executable(AsterUI.RequestPolicySmoke
-        tests/request_policy.cpp
-        src/host/request_policy.cpp
-    )
-    target_include_directories(AsterUI.RequestPolicySmoke PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/src"
-    )
-    target_compile_options(AsterUI.RequestPolicySmoke PRIVATE
-        /W4 /permissive- /EHsc /utf-8)
-    target_link_libraries(AsterUI.RequestPolicySmoke PRIVATE asterui_common)
-    set_target_properties(
-        AsterUI.RequestPolicySmoke
-        PROPERTIES OUTPUT_NAME "AsterUI.RequestPolicySmoke")
-endif()
 
 install(TARGETS AsterUI AsterUI.Demo AsterUI.Host RUNTIME DESTINATION .)
 install(DIRECTORY include/ DESTINATION include)

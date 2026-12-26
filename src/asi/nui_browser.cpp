@@ -1,5 +1,8 @@
-#include "host/browser.h"
+#include "asi/nui_browser.h"
 
+#include "asi/nui.h"
+#include "asi/renderer.h"
+#include "common/clock.h"
 #include "common/log.h"
 #include "host/ui_scheme.h"
 
@@ -9,9 +12,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 
-namespace asterui::host {
+namespace asterui::nui {
 
 namespace {
 
@@ -67,6 +72,36 @@ private:
     IMPLEMENT_REFCOUNTING(RecoveryTask);
 };
 
+// Delayed UI-thread task that asks the manager to rebuild a browser without
+// shared textures. Keeps |manager| alive for the delay via the lifetime flag.
+class ManagerFallbackTask final : public CefTask {
+public:
+    ManagerFallbackTask(
+        BrowserManager* manager,
+        std::weak_ptr<std::atomic<bool>> lifetime,
+        uint32_t id,
+        std::string reason)
+        : manager_(manager),
+          lifetime_(std::move(lifetime)),
+          id_(id),
+          reason_(std::move(reason)) {}
+
+    void Execute() override {
+        auto lifetime = lifetime_.lock();
+        if (!lifetime || !*lifetime) {
+            return;
+        }
+        manager_->RecreateAsSoftware(id_, reason_);
+    }
+
+private:
+    BrowserManager* manager_ = nullptr;
+    std::weak_ptr<std::atomic<bool>> lifetime_;
+    uint32_t id_ = 0;
+    std::string reason_;
+    IMPLEMENT_REFCOUNTING(ManagerFallbackTask);
+};
+
 }  // namespace
 
 void BrowserClient::GetViewRect(CefRefPtr<CefBrowser>, CefRect& rect) {
@@ -75,33 +110,6 @@ void BrowserClient::GetViewRect(CefRefPtr<CefBrowser>, CefRect& rect) {
         0,
         static_cast<int>(state_->width),
         static_cast<int>(state_->height));
-}
-
-bool BrowserClient::GetScreenInfo(
-    CefRefPtr<CefBrowser>,
-    CefScreenInfo& screenInfo) {
-    const CefRect view(
-        0,
-        0,
-        static_cast<int>(state_->width),
-        static_cast<int>(state_->height));
-    screenInfo.Set(
-        1.0f,
-        32,
-        8,
-        false,
-        view,
-        view);
-    if (!loggedScreenInfo_) {
-        loggedScreenInfo_ = true;
-        Log::Info(
-            "browser " + std::to_string(state_->id) +
-            " uses 1:1 physical pixels: " +
-            std::to_string(state_->width) + "x" +
-            std::to_string(state_->height) +
-            " device_scale_factor=1.0");
-    }
-    return true;
 }
 
 void BrowserClient::OnPaint(
@@ -125,25 +133,57 @@ void BrowserClient::OnPaint(
         }
         return;
     }
-    if (!state_->frame.Publish(
-            static_cast<uint32_t>(width),
-            static_cast<uint32_t>(height),
-            static_cast<const uint8_t*>(buffer),
-            width * 4)) {
-        Log::Warn("cannot publish browser frame");
+    state_->frame->Publish(
+        static_cast<uint32_t>(width),
+        static_cast<uint32_t>(height),
+        static_cast<const uint8_t*>(buffer),
+        width * 4);
+}
+
+void BrowserClient::OnAcceleratedPaint(
+    CefRefPtr<CefBrowser>,
+    PaintElementType type,
+    const RectList&,
+    const CefAcceleratedPaintInfo& info) {
+    if (type != PET_VIEW || !info.shared_texture_handle) {
+        return;
     }
+    if (static_cast<int>(info.format) != CEF_COLOR_TYPE_BGRA_8888 &&
+        static_cast<int>(info.format) != CEF_COLOR_TYPE_RGBA_8888) {
+        if (!loggedIngestFailure_) {
+            loggedIngestFailure_ = true;
+            Log::Warn(
+                "unexpected accelerated paint format " +
+                std::to_string(static_cast<int>(info.format)));
+        }
+    }
+    if (renderer::IngestSharedTexture(
+            state_->id,
+            info.shared_texture_handle,
+            static_cast<int>(info.format))) {
+        state_->acceleratedPaintCount.fetch_add(1);
+        return;
+    }
+    if (!loggedIngestFailure_) {
+        loggedIngestFailure_ = true;
+        Log::Warn(
+            "browser " + std::to_string(state_->id) +
+            " shared texture ingest failed; falling back to software frames");
+    }
+    manager_->ScheduleSoftwareFallback(state_->id, "shared texture ingest failed");
 }
 
 void BrowserClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
     state_->browser = browser;
     state_->pageBeatMs = GetTickCount64();
+    state_->browserCreatedMs = state_->pageBeatMs.load();
     manager_->Notify(nlohmann::json{
         {"type", "created"}, {"browser", state_->id}}.dump());
     Log::Info("browser " + std::to_string(state_->id) + " created");
 }
 
-void BrowserClient::OnBeforeClose(CefRefPtr<CefBrowser>) {
-    manager_->BrowserClosed(state_->id);
+void BrowserClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
+    manager_->BrowserClosed(state_->id, browser);
 }
 
 bool BrowserClient::DoClose(CefRefPtr<CefBrowser>) {
@@ -201,38 +241,13 @@ bool BrowserClient::OnBeforeBrowse(
         return true;
     }
     const std::string url = request->GetURL().ToString();
-    if (manager_->IsRequestAllowed(url, true)) {
+    if (url.rfind("file:///", 0) == 0 ||
+        url.rfind("asterui://app/", 0) == 0 ||
+        url == "about:blank") {
         return false;
     }
     Log::Warn("blocked navigation: " + url);
     return true;
-}
-
-CefRefPtr<CefResourceRequestHandler> BrowserClient::GetResourceRequestHandler(
-    CefRefPtr<CefBrowser>,
-    CefRefPtr<CefFrame>,
-    CefRefPtr<CefRequest>,
-    bool,
-    bool,
-    const CefString&,
-    bool&) {
-    return this;
-}
-
-CefResourceRequestHandler::ReturnValue BrowserClient::OnBeforeResourceLoad(
-    CefRefPtr<CefBrowser>,
-    CefRefPtr<CefFrame>,
-    CefRefPtr<CefRequest> request,
-    CefRefPtr<CefCallback>) {
-    if (!request) {
-        return RV_CANCEL;
-    }
-    const std::string url = request->GetURL().ToString();
-    if (manager_->IsRequestAllowed(url, false)) {
-        return RV_CONTINUE;
-    }
-    Log::Warn("blocked resource: " + url);
-    return RV_CANCEL;
 }
 
 void BrowserClient::OnRenderProcessTerminated(
@@ -291,6 +306,70 @@ bool BrowserClient::OnProcessMessageReceived(
     return true;
 }
 
+void BrowserManager::Execute(const std::string& message) {
+    nlohmann::json value;
+    try {
+        value = nlohmann::json::parse(message);
+    } catch (const std::exception& exception) {
+        Log::Warn(std::string("invalid control command: ") + exception.what());
+        return;
+    }
+    const std::string type = value.value("type", "");
+    bool accepted = true;
+    if (type == "create") {
+        accepted = Create(message);
+    } else if (type == "state") {
+        accepted = UpdateState(message);
+    } else if (type == "navigate") {
+        accepted = Navigate(message);
+    } else if (type == "event") {
+        accepted = SendEvent(message);
+    } else if (type == "input") {
+        accepted = Input(message);
+    } else if (type == "destroy") {
+        accepted = Destroy(message);
+    } else {
+        accepted = false;
+    }
+    if (!accepted) {
+        Log::Warn("command rejected: " + type);
+    }
+}
+
+void BrowserManager::StartBrowser(const std::shared_ptr<BrowserState>& state) {
+    CefWindowInfo window;
+    window.SetAsWindowless(nullptr);
+    window.shared_texture_enabled = state->sharedTexture ? TRUE : FALSE;
+    window.external_begin_frame_enabled = TRUE;
+    CefBrowserSettings settings;
+    settings.windowless_frame_rate = std::max(1, std::min(maxFps_, 240));
+    settings.background_color = 0;
+
+    CefRefPtr<BrowserClient> client = new BrowserClient(this, state);
+    {
+        std::lock_guard<std::mutex> lock(frameMutex_);
+        clients_[state->id] = client;
+        frames_[state->id] = state->frame;
+    }
+    const std::string resolved = ResolveUrl(state->url);
+    if (!CefBrowserHost::CreateBrowser(
+            window,
+            client,
+            resolved,
+            settings,
+            nullptr,
+            nullptr)) {
+        std::lock_guard<std::mutex> lock(frameMutex_);
+        clients_.erase(state->id);
+        frames_.erase(state->id);
+        return;
+    }
+    Log::Info(
+        "browser " + std::to_string(state->id) +
+        " requested (" + (state->sharedTexture ? "shared-texture" : "software") +
+        "): " + resolved);
+}
+
 bool BrowserManager::Create(const std::string& command) {
     nlohmann::json value;
     try {
@@ -300,52 +379,27 @@ bool BrowserManager::Create(const std::string& command) {
     }
     const uint32_t id = value.value("browser", 0u);
     const std::string url = value.value("url", "");
-    const std::string mapping = value.value("mapping", "");
     const uint32_t width = value.value("width", 0u);
     const uint32_t height = value.value("height", 0u);
-    if (id == 0 || url.empty() || mapping.empty() || width == 0 || height == 0) {
+    if (id == 0 || url.empty() || width == 0 || height == 0) {
         return false;
     }
 
     auto state = std::make_shared<BrowserState>();
     state->id = id;
     state->url = url;
-    state->mapping.assign(mapping.begin(), mapping.end());
     state->width = width;
     state->height = height;
     state->visible = value.value("visible", false);
     state->focused = value.value("focus", false);
     state->layer = value.value("layer", 0);
     state->opacity = value.value("opacity", 1.0f);
+    state->sharedTexture = sharedTexture_;
     state->createdAtMs = GetTickCount64();
     state->pageBeatMs = state->createdAtMs;
-    if (!state->frame.Open(state->mapping)) {
-        Log::Error("cannot open shared frame " + mapping);
-        return false;
-    }
-
-    CefWindowInfo window;
-    window.SetAsWindowless(nullptr);
-    CefBrowserSettings settings;
-    settings.windowless_frame_rate = std::max(1, std::min(maxFps_, 240));
-    settings.background_color = 0;
-
-    CefRefPtr<BrowserClient> client = new BrowserClient(this, state);
+    state->frame->Reset(width, height);
     browsers_[id] = state;
-    clients_[id] = client;
-    const std::string resolved = ResolveUrl(url);
-    if (!CefBrowserHost::CreateBrowser(
-            window,
-            client,
-            resolved,
-            settings,
-            nullptr,
-            nullptr)) {
-        clients_.erase(id);
-        browsers_.erase(id);
-        return false;
-    }
-    Log::Info("browser " + std::to_string(id) + " requested: " + resolved);
+    StartBrowser(state);
     return true;
 }
 
@@ -361,19 +415,12 @@ bool BrowserManager::UpdateState(const std::string& command) {
         return false;
     }
     auto& state = iterator->second;
-    const std::string mapping = value.value("mapping", "");
     const uint32_t width = value.value("width", state->width);
     const uint32_t height = value.value("height", state->height);
-    if ((!mapping.empty() && std::wstring(mapping.begin(), mapping.end()) != state->mapping) ||
-        width != state->width || height != state->height) {
-        state->mapping = mapping.empty() ? state->mapping : std::wstring(mapping.begin(), mapping.end());
+    if (width != state->width || height != state->height) {
         state->width = width;
         state->height = height;
-        state->frame.Close();
-        if (!state->frame.Open(state->mapping)) {
-            Log::Error("cannot reopen shared frame");
-            return false;
-        }
+        state->frame->Reset(width, height);
         if (state->browser && state->browser->GetHost()) {
             state->browser->GetHost()->WasResized();
         }
@@ -387,6 +434,7 @@ bool BrowserManager::UpdateState(const std::string& command) {
         state->browser->GetHost()->SetFocus(state->focused);
         if (state->visible && !wasVisible) {
             state->pageBeatMs = GetTickCount64();
+            state->browserCreatedMs = state->pageBeatMs.load();
             state->browser->GetHost()->Invalidate(PET_VIEW);
         }
     }
@@ -440,6 +488,12 @@ bool BrowserManager::Input(const std::string& command) {
         return false;
     }
     const auto host = iterator->second->browser->GetHost();
+    if (!host) {
+        return false;
+    }
+    if (value.contains("t0") && LatencyProbeEnabled()) {
+        iterator->second->frame->NoteInput(value.value("t0", 0.0), NowMs());
+    }
     const std::string kind = value.value("kind", "");
     if (kind == "key" || kind == "char") {
         CefKeyEvent event;
@@ -500,21 +554,45 @@ bool BrowserManager::Destroy(const std::string& command) {
     if (iterator == browsers_.end()) {
         return false;
     }
-    if (iterator->second->browser && iterator->second->browser->GetHost()) {
-        iterator->second->browser->GetHost()->CloseBrowser(true);
+    CefRefPtr<CefBrowser> browser = iterator->second->browser;
+    iterator->second->browser = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(frameMutex_);
+        frames_.erase(id);
+        clients_.erase(id);
     }
-    clients_.erase(id);
-    browsers_.erase(id);
+    browsers_.erase(iterator);
+    if (browser && browser->GetHost()) {
+        browser->GetHost()->CloseBrowser(true);
+    }
     return true;
 }
 
 void BrowserManager::CloseAll() {
     auto browsers = browsers_;
+    {
+        std::lock_guard<std::mutex> lock(frameMutex_);
+        frames_.clear();
+        clients_.clear();
+    }
     browsers_.clear();
-    clients_.clear();
     for (const auto& pair : browsers) {
         if (pair.second->browser && pair.second->browser->GetHost()) {
-            pair.second->browser->GetHost()->CloseBrowser(true);
+            CefRefPtr<CefBrowser> browser = pair.second->browser;
+            pair.second->browser = nullptr;
+            browser->GetHost()->CloseBrowser(true);
+        }
+    }
+}
+
+void BrowserManager::SendBeginFrame() {
+    for (const auto& pair : browsers_) {
+        const auto& state = pair.second;
+        if (!state || !state->visible || !state->browser) {
+            continue;
+        }
+        if (auto host = state->browser->GetHost()) {
+            host->SendExternalBeginFrame();
         }
     }
 }
@@ -526,8 +604,20 @@ void BrowserManager::Notify(const std::string& json) {
     }
 }
 
-void BrowserManager::BrowserClosed(uint32_t id) {
-    clients_.erase(id);
+void BrowserManager::BrowserClosed(uint32_t id, CefRefPtr<CefBrowser> browser) {
+    auto iterator = browsers_.find(id);
+    if (iterator != browsers_.end() &&
+        iterator->second->browser && browser &&
+        iterator->second->browser != browser) {
+        // A replacement browser (software fallback) already took over; ignore
+        // the stale close notification from the previous one.
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(frameMutex_);
+        frames_.erase(id);
+        clients_.erase(id);
+    }
     browsers_.erase(id);
     Log::Info("browser " + std::to_string(id) + " closed");
 }
@@ -548,6 +638,25 @@ void BrowserManager::CheckHealth() {
     for (const auto& pair : browsers_) {
         const auto& state = pair.second;
         if (!state || !state->visible || !state->loaded || !state->browser) {
+            continue;
+        }
+        if (state->sharedTexture &&
+            state->acceleratedPaintCount.load() == 0 &&
+            state->browserCreatedMs.load() != 0 &&
+            now - state->browserCreatedMs.load() > 4000) {
+            ScheduleSoftwareFallback(
+                state->id,
+                "no accelerated paint frame after 4 s");
+            continue;
+        }
+        // The game device could not open the bridged shared texture (for
+        // example CEF's GPU process and the game are on different adapters on
+        // a hybrid laptop): switch this browser to software frames.
+        if (state->sharedTexture &&
+            renderer::TakeSharedOpenFailure(state->id)) {
+            ScheduleSoftwareFallback(
+                state->id,
+                "game device cannot open shared texture");
             continue;
         }
         const uint64_t lastBeat = state->pageBeatMs.load();
@@ -580,6 +689,45 @@ void BrowserManager::ScheduleRecovery(
         std::max(0, delayMs));
 }
 
+void BrowserManager::ScheduleSoftwareFallback(uint32_t id, const std::string& reason) {
+    auto iterator = browsers_.find(id);
+    if (iterator == browsers_.end() || !iterator->second->sharedTexture) {
+        return;
+    }
+    if (iterator->second->fallbackCount != 0) {
+        return;
+    }
+    iterator->second->fallbackCount = 1;
+    CefPostDelayedTask(
+        TID_UI,
+        new ManagerFallbackTask(this, lifetime_, id, reason),
+        std::max(0, 50));
+}
+
+void BrowserManager::RecreateAsSoftware(uint32_t id, const std::string& reason) {
+    auto iterator = browsers_.find(id);
+    if (iterator == browsers_.end()) {
+        return;
+    }
+    const auto state = iterator->second;
+    if (!state->sharedTexture) {
+        return;
+    }
+    state->sharedTexture = false;
+    state->loaded = false;
+    state->acceleratedPaintCount = 0;
+    Log::Warn(
+        "browser " + std::to_string(id) +
+        " switching to software rendering: " + reason);
+    SendLoaded(id, false, reason);
+    CefRefPtr<CefBrowser> previous = state->browser;
+    state->browser = nullptr;
+    StartBrowser(state);
+    if (previous && previous->GetHost()) {
+        previous->GetHost()->CloseBrowser(true);
+    }
+}
+
 BrowserManager::~BrowserManager() {
     lifetime_->store(false);
 }
@@ -588,10 +736,10 @@ size_t BrowserManager::Count() {
     return browsers_.size();
 }
 
-bool BrowserManager::IsRequestAllowed(
-    const std::string& url,
-    bool isNavigation) const {
-    return requestPolicy_.IsAllowed(url, isNavigation);
+std::shared_ptr<FrameStore> BrowserManager::FrameFor(uint32_t id) {
+    std::lock_guard<std::mutex> lock(frameMutex_);
+    auto iterator = frames_.find(id);
+    return iterator == frames_.end() ? nullptr : iterator->second;
 }
 
 void BrowserManager::DispatchToJs(
@@ -614,7 +762,7 @@ void BrowserManager::DispatchToJs(
 }
 
 std::string BrowserManager::ResolveUrl(const std::string& url) const {
-    return NormalizePageUrl(uiRoot_, url);
+    return host::NormalizePageUrl(uiRoot_, url);
 }
 
-}  // namespace asterui::host
+}  // namespace asterui::nui

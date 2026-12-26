@@ -4,14 +4,17 @@ layout: home
 hero:
   name: AsterUI
   text: 用 HTML 构建游戏 UI
-  tagline: 仅支持 Grand Theft Auto V PC 传承版（Legacy）单机剧情模式的本地 HTML/CSS/JavaScript UI 运行时。页面负责交互，插件负责业务逻辑。
+  tagline: 仅支持 Grand Theft Auto V PC 传承版（Legacy）单机剧情的本地 HTML/CSS/JavaScript UI 运行时。CEF 运行在游戏进程内，界面通过显卡共享纹理直接绘制在游戏画面上。
   actions:
     - theme: brand
       text: 快速开始
       link: /getting-started
     - theme: alt
-      text: 完整 UI 教程
-      link: /ui-guide
+      text: 配置说明
+      link: /configuration
+    - theme: alt
+      text: 更新日志
+      link: /changelog
     - theme: alt
       text: GitHub
       link: https://github.com/Hunter-Lies/AsterUI
@@ -19,17 +22,28 @@ hero:
     src: /logo.svg
     alt: AsterUI
 features:
-  - title: 专注 UI
-    details: 页面只负责布局、动画和交互；Native、热键和游戏功能由插件处理。
+  - title: 进程内渲染
+    details: CEF 浏览器进程运行在 AsterUI.asi 内，界面直接绘制到游戏交换链，不需要独立的 UI 进程和跨进程画面传输。
+  - title: GPU 共享纹理
+    details: CEF 的合成结果通过共享纹理交给游戏 D3D11 设备绘制，省去每帧 CPU 像素拷贝；不可用时自动回退软件帧。
+  - title: 低延迟跟手
+    details: 游戏 Present 驱动界面刷新（最高 240），输入在游戏消息循环内直接转发给页面，点击到显示约 14-16ms。
+  - title: 多显卡兼容
+    details: 渲染始终使用游戏自己的设备与显卡适配器；自动忽略辅助临时窗口，共享纹理失败时自动回退，不黑屏。
   - title: JSON 通讯
-    details: 使用 window.asterui 的 on、off、emit 在页面和插件之间传递结构化事件。
-  - title: 本地优先
-    details: 生产资源只允许本地包内文件，开发模式才允许精确 loopback 热重载。
-  - title: 可预览
-    details: 使用 sdk/js/mock.js 在普通浏览器中开发，再在游戏 CEF 中验证。
-  - title: 全屏运行
-    details: Demo 支持独占全屏、无边框全屏和窗口模式。
+    details: 使用 window.asterui 的 on、off、emit 在页面和插件之间传递结构化事件，业务逻辑留在插件中。
+  - title: 可预览 · 全屏运行
+    details: 使用 sdk/js/mock.js 在普通浏览器中开发；支持独占全屏、无边框全屏和窗口模式。
 ---
+
+<p class="aui-chips">
+  <span>CEF 进程内</span>
+  <span>GPU 共享纹理</span>
+  <span>低延迟</span>
+  <span>多显卡兼容</span>
+  <span>自动软件回退</span>
+  <span>全屏支持</span>
+</p>
 
 ## 最小通讯示例
 
@@ -43,11 +57,22 @@ window.addEventListener("asterui:ready", () => {
 });
 ```
 
+## 1.2.0 新特性
+
+- 界面引擎改为进程内运行，直通显卡共享纹理渲染：画面更清晰、操作更跟手。
+- 界面点击到显示的延迟由约 18-26ms 降至约 14-16ms，刷新跟随游戏画面（上限 240）。
+- 新增自建 Present 钩子，不再依赖脚本钩子的绘制回调；可通过配置切回兼容模式。
+- 修复快速连续点击丢失、连续点击后界面变慢、关闭页面后资源残留。
+- 多显卡 / 混合显卡笔记本兼容加固，渲染异常时自动切换软件帧模式。
+- 新增 `latencyProbe` / `latencyPage` 延迟诊断开关（默认关闭）。
+
+[查看完整更新日志 →](/changelog)
+
 ## 开发路径
 
 1. 复制 `examples/hello-overlay` 到 `AsterUI/ui/my-ui/`。
 2. 在 Chrome 中引入 `sdk/js/mock.js` 预览页面。
-3. 使用 Vite 和本地热重载验证交互。
+3. 在游戏内加载页面，等待 `asterui:ready` 后通讯。
 4. 将全部本地资源随页面一起发布。
 
 [开始构建第一个页面 →](/getting-started)

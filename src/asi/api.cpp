@@ -1,16 +1,14 @@
 #include "asi/api.h"
 
-#include "asi/supervisor.h"
+#include "asi/nui.h"
 #include "common/log.h"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <atomic>
-#include <cstdio>
 #include <deque>
 #include <mutex>
-#include <sstream>
 #include <unordered_map>
 
 namespace asterui::api {
@@ -38,7 +36,6 @@ uint32_t g_nextBrowser = 1;
 uint64_t g_nextListener = 1;
 bool g_hostConnected = false;
 HMODULE g_module = nullptr;
-std::atomic<int> g_supervisorState = 0;
 
 bool ValidName(const char* value) {
     if (!value) {
@@ -53,23 +50,6 @@ bool ValidName(const char* value) {
     });
 }
 
-std::wstring MappingName(uint32_t browser, uint32_t generation) {
-    wchar_t buffer[128] = {};
-    std::swprintf(
-        buffer,
-        std::size(buffer),
-        L"Local\\AsterUI.%lu.%lu.%lu",
-        static_cast<unsigned long>(GetCurrentProcessId()),
-        static_cast<unsigned long>(browser),
-        static_cast<unsigned long>(generation));
-    return buffer;
-}
-
-std::string MappingNameUtf8(const std::wstring& value) {
-    std::string result(value.begin(), value.end());
-    return result;
-}
-
 nlohmann::json BrowserJson(const BrowserRecord& browser) {
     return {
         {"browser", browser.id},
@@ -81,23 +61,13 @@ nlohmann::json BrowserJson(const BrowserRecord& browser) {
         {"focus", browser.focused},
         {"layer", browser.layer},
         {"opacity", browser.opacity},
-        {"mapping", MappingNameUtf8(browser.mappingName)},
     };
 }
 
-void SendCreate(const BrowserRecord& browser) {
-    auto value = BrowserJson(browser);
-    value["type"] = "create";
-    supervisor::Send(value.dump());
-}
-
-void SendState(const BrowserRecord& browser) {
-    if (!supervisor::IsReady()) {
-        return;
-    }
+void PostState(const BrowserRecord& browser) {
     auto value = BrowserJson(browser);
     value["type"] = "state";
-    supervisor::Send(value.dump());
+    nui::PostCommand(value.dump());
 }
 
 void DispatchEvents() {
@@ -133,11 +103,11 @@ void DispatchEvents() {
 
 void Initialize(HMODULE module) {
     g_module = module;
+    nui::Initialize(module);
 }
 
 void Shutdown() {
-    supervisor::Stop();
-    g_supervisorState = 0;
+    nui::Shutdown();
     std::lock_guard<std::mutex> lock(g_mutex);
     g_browsers.clear();
     g_listeners.clear();
@@ -146,12 +116,6 @@ void Shutdown() {
 }
 
 void Tick() {
-    int expected = 0;
-    if (g_module && g_supervisorState.compare_exchange_strong(expected, 1)) {
-        supervisor::Start(g_module);
-        g_supervisorState = 2;
-    }
-    supervisor::Tick();
     DispatchEvents();
 }
 
@@ -166,41 +130,36 @@ uint32_t CreateBrowser(const BrowserDesc* description) {
         return 0;
     }
 
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (g_browsers.size() >= supervisor::MaxBrowsers()) {
-        return 0;
+    std::shared_ptr<BrowserRecord> browser;
+    uint32_t id = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_browsers.size() >= nui::MaxBrowsers()) {
+            return 0;
+        }
+        id = g_nextBrowser++;
+        browser = std::make_shared<BrowserRecord>();
+        browser->id = id;
+        browser->url = url;
+        browser->width = static_cast<uint32_t>(description->width);
+        browser->height = static_cast<uint32_t>(description->height);
+        browser->transparent = description->transparent != 0;
+        g_browsers.emplace(id, browser);
     }
-    const uint32_t id = g_nextBrowser++;
-    auto browser = std::make_shared<BrowserRecord>();
-    browser->id = id;
-    browser->url = url;
-    browser->width = static_cast<uint32_t>(description->width);
-    browser->height = static_cast<uint32_t>(description->height);
-    browser->transparent = description->transparent != 0;
-    browser->mappingGeneration = 0;
-    browser->mappingName = MappingName(id, browser->mappingGeneration);
-    browser->frame = std::make_shared<SharedFrame>();
-    if (!browser->frame->Create(browser->mappingName, id, browser->width, browser->height)) {
-        Log::Error("CreateBrowser: shared frame allocation failed");
-        return 0;
-    }
-    g_browsers.emplace(id, browser);
-    if (supervisor::IsReady()) {
-        SendCreate(*browser);
-    }
+    auto value = BrowserJson(*browser);
+    value["type"] = "create";
+    nui::PostCommand(value.dump());
     Log::Info("browser " + std::to_string(id) + " allocated: " + url);
     return id;
 }
 
 int DestroyBrowser(uint32_t browser) {
-    std::shared_ptr<BrowserRecord> removed;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         auto iterator = g_browsers.find(browser);
         if (iterator == g_browsers.end()) {
             return 0;
         }
-        removed = iterator->second;
         g_browsers.erase(iterator);
         for (auto listener = g_listeners.begin(); listener != g_listeners.end();) {
             listener = listener->second.browser == browser
@@ -208,9 +167,7 @@ int DestroyBrowser(uint32_t browser) {
                 : std::next(listener);
         }
     }
-    if (supervisor::IsReady()) {
-        supervisor::Send(nlohmann::json{{"type", "destroy"}, {"browser", browser}}.dump());
-    }
+    nui::PostCommand(nlohmann::json{{"type", "destroy"}, {"browser", browser}}.dump());
     Log::Info("browser " + std::to_string(browser) + " destroyed");
     return 1;
 }
@@ -225,11 +182,8 @@ int SetVisible(uint32_t browser, int visible) {
         }
         record = iterator->second;
         record->visible = visible != 0;
-        if (record->frame && record->frame->Header()) {
-            InterlockedExchange(&record->frame->Header()->visible, record->visible ? 1 : 0);
-        }
     }
-    SendState(*record);
+    PostState(*record);
     return 1;
 }
 
@@ -242,17 +196,11 @@ int SetFocus(uint32_t browser, int focused) {
             return 0;
         }
         for (auto& pair : g_browsers) {
-            const bool value = focused != 0 && pair.first == browser;
-            if (pair.second->focused != value) {
-                pair.second->focused = value;
-                if (pair.second->frame && pair.second->frame->Header()) {
-                    InterlockedExchange(&pair.second->frame->Header()->focused, value ? 1 : 0);
-                }
-            }
+            pair.second->focused = focused != 0 && pair.first == browser;
         }
         record = iterator->second;
     }
-    SendState(*record);
+    PostState(*record);
     return 1;
 }
 
@@ -266,11 +214,8 @@ int SetLayer(uint32_t browser, int layer) {
         }
         record = iterator->second;
         record->layer = layer;
-        if (record->frame && record->frame->Header()) {
-            InterlockedExchange(&record->frame->Header()->layer, layer);
-        }
     }
-    SendState(*record);
+    PostState(*record);
     return 1;
 }
 
@@ -285,11 +230,8 @@ int SetOpacity(uint32_t browser, float opacity) {
         }
         record = iterator->second;
         record->opacity = opacity;
-        if (record->frame && record->frame->Header()) {
-            InterlockedExchange(&record->frame->Header()->opacityBits, FloatBits(opacity));
-        }
     }
-    SendState(*record);
+    PostState(*record);
     return 1;
 }
 
@@ -305,27 +247,10 @@ int Resize(uint32_t browser, int width, int height) {
             return 0;
         }
         record = iterator->second;
-        const uint32_t nextGeneration = record->mappingGeneration + 1;
-        const std::wstring nextName = MappingName(record->id, nextGeneration);
-        auto nextFrame = std::make_shared<SharedFrame>();
-        if (!nextFrame->Create(
-                nextName,
-                record->id,
-                static_cast<uint32_t>(width),
-                static_cast<uint32_t>(height))) {
-            return 0;
-        }
-        nextFrame->Header()->visible = record->visible ? 1 : 0;
-        nextFrame->Header()->focused = record->focused ? 1 : 0;
-        nextFrame->Header()->layer = record->layer;
-        nextFrame->Header()->opacityBits = FloatBits(record->opacity);
-        record->mappingGeneration = nextGeneration;
-        record->mappingName = nextName;
         record->width = static_cast<uint32_t>(width);
         record->height = static_cast<uint32_t>(height);
-        record->frame = nextFrame;
     }
-    SendState(*record);
+    PostState(*record);
     return 1;
 }
 
@@ -334,6 +259,7 @@ int Navigate(uint32_t browser, const char* url) {
         return 0;
     }
     std::shared_ptr<BrowserRecord> record;
+    std::string nextUrl;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         auto iterator = g_browsers.find(browser);
@@ -343,11 +269,10 @@ int Navigate(uint32_t browser, const char* url) {
         record = iterator->second;
         record->url = url;
         record->loaded = false;
+        nextUrl = record->url;
     }
-    if (supervisor::IsReady()) {
-        supervisor::Send(nlohmann::json{
-            {"type", "navigate"}, {"browser", browser}, {"url", record->url}}.dump());
-    }
+    nui::PostCommand(nlohmann::json{
+        {"type", "navigate"}, {"browser", browser}, {"url", nextUrl}}.dump());
     return 1;
 }
 
@@ -361,10 +286,10 @@ int SendEvent(uint32_t browser, const char* name, const char* payload) {
             return 0;
         }
     }
-    if (!supervisor::IsReady()) {
+    if (!nui::IsReady()) {
         return 0;
     }
-    return supervisor::Send(nlohmann::json{
+    return nui::PostCommand(nlohmann::json{
         {"type", "event"},
         {"browser", browser},
         {"name", name},
@@ -400,7 +325,7 @@ int IsLoaded(uint32_t browser) {
 }
 
 int IsHostConnected() {
-    return supervisor::IsReady() ? 1 : 0;
+    return nui::IsReady() ? 1 : 0;
 }
 
 void HostLog(int level, const char* message) {
@@ -416,7 +341,7 @@ std::vector<RenderBrowser> VisibleBrowsers() {
     std::vector<RenderBrowser> result;
     std::lock_guard<std::mutex> lock(g_mutex);
     for (const auto& pair : g_browsers) {
-        if (pair.second->visible && pair.second->frame && pair.second->frame->IsOpen()) {
+        if (pair.second->visible) {
             result.push_back({
                 pair.first,
                 pair.second->layer,
@@ -446,33 +371,8 @@ std::shared_ptr<BrowserRecord> FindBrowser(uint32_t id) {
     return iterator == g_browsers.end() ? nullptr : iterator->second;
 }
 
-std::shared_ptr<SharedFrame> FrameFor(uint32_t id) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    auto iterator = g_browsers.find(id);
-    return iterator == g_browsers.end() ? nullptr : iterator->second->frame;
-}
-
-void OnHostReady() {
-    std::vector<std::shared_ptr<BrowserRecord>> browsers;
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        for (const auto& pair : g_browsers) {
-            browsers.push_back(pair.second);
-        }
-    }
-    for (const auto& browser : browsers) {
-        SendCreate(*browser);
-        SendState(*browser);
-    }
-    Log::Info("host ready; browser state replayed");
-}
-
-void OnHostDisconnected() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    for (auto& pair : g_browsers) {
-        pair.second->loaded = false;
-    }
-    Log::Warn("host disconnected");
+std::shared_ptr<FrameStore> FrameFor(uint32_t id) {
+    return nui::FrameFor(id);
 }
 
 void SetHostConnected(bool connected) {
@@ -496,10 +396,6 @@ void HandleHostMessage(const std::string& json) {
         return;
     }
     const std::string type = value.value("type", "");
-    if (type == "ready") {
-        OnHostReady();
-        return;
-    }
     if (type == "log") {
         HostLog(value.value("level", 1), value.value("message", "").c_str());
         return;
