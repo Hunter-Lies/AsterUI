@@ -111,26 +111,12 @@ body {
   filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.22))
     drop-shadow(0 0 34px rgba(111, 174, 148, 0.45))
     drop-shadow(0 16px 30px rgba(6, 30, 22, 0.28));
-  transition: transform 0.25s ease, filter 0.25s ease;
-}
-
-.VPHero .image-src:hover {
-  transform: translateY(-3px);
-  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.28))
-    drop-shadow(0 0 46px rgba(111, 174, 148, 0.6))
-    drop-shadow(0 20px 34px rgba(6, 30, 22, 0.32));
 }
 
 .dark .VPHero .image-src {
   filter: drop-shadow(0 0 1px rgba(180, 245, 218, 0.35))
     drop-shadow(0 0 38px rgba(111, 174, 148, 0.55))
     drop-shadow(0 16px 30px rgba(0, 0, 0, 0.55));
-}
-
-.dark .VPHero .image-src:hover {
-  filter: drop-shadow(0 0 1px rgba(180, 245, 218, 0.45))
-    drop-shadow(0 0 52px rgba(111, 174, 148, 0.7))
-    drop-shadow(0 20px 34px rgba(0, 0, 0, 0.6));
 }
 
 .VPNavBarTitle .logo {
