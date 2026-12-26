@@ -17,20 +17,15 @@
   <a href="README.md">简体中文</a> | <a href="README.en.md">English</a> | <a href="https://hunter-lies.github.io/AsterUI/">文档站</a>
 </p>
 
-<table>
-<tr>
-<td width="230" valign="top"><img src="assets/demo-console.png" width="210" alt="Demo 控制台"></td>
-<td valign="top">
-
 面向 **GTA V PC 传承版单机剧情模式（Windows）** 的本地 HTML/CSS/JavaScript UI 运行时。AsterUI 负责页面、CEF 渲染、输入和 JSON 通讯；ASI/RPH 插件负责显示页面和执行游戏功能。
 
 1.2.0 起界面引擎运行在游戏进程内，通过 GPU 共享纹理直接把页面绘制到游戏画面：点击到显示的平均延迟约 14-16ms，画面清晰、操作跟手，并针对多显卡/混合显卡笔记本做了兼容与自动回退。
 
 Demo 支持独占全屏、无边框全屏和窗口模式。
 
-</td>
-</tr>
-</table>
+<p align="center">
+  <img src="assets/demo-console.png" width="100%" alt="AsterUI Demo 控制台">
+</p>
 
 ## 特性
 

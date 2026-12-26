@@ -17,20 +17,15 @@
   <a href="README.md">Chinese</a> | <a href="README.en.md">English</a> | <a href="https://hunter-lies.github.io/AsterUI/en/">Documentation</a>
 </p>
 
-<table>
-<tr>
-<td width="230" valign="top"><img src="assets/demo-console.png" width="210" alt="Demo console"></td>
-<td valign="top">
-
 Local HTML/CSS/JavaScript UI runtime for **GTA V Legacy Edition, Story Mode on Windows**. AsterUI owns pages, CEF rendering, input, and the JSON bridge; ASI/RPH plugins handle page launch and game actions.
 
 Since 1.2.0 the engine runs in-process inside the game and draws pages through a GPU shared texture: about 14-16 ms click-to-pixel latency, crisp output, and multi-GPU / hybrid laptop hardening with automatic fallback.
 
 The demo supports exclusive fullscreen, borderless fullscreen, and windowed mode.
 
-</td>
-</tr>
-</table>
+<p align="center">
+  <img src="assets/demo-console.png" width="100%" alt="AsterUI demo console">
+</p>
 
 ## Highlights
 
