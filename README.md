@@ -1,20 +1,36 @@
-# AsterUI
+<p align="center">
+  <img src="assets/logo.png" width="96" alt="AsterUI">
+</p>
 
-[简体中文](README.md) | [English](README.en.md) | [文档站](https://hunter-lies.github.io/AsterUI/)
+<h1 align="center">AsterUI</h1>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-6fae94)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-6fae94)](CHANGELOG.md)
-[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-6fae94)](https://hunter-lies.github.io/AsterUI/)
+<p align="center">GTA V 传承版 · 进程内 CEF + GPU 共享纹理本地 HTML UI 运行时</p>
 
 <p align="center">
-  <img src="assets/demo-console.png" alt="AsterUI Demo Console" width="100%">
+  <img src="https://img.shields.io/badge/License-MIT-6fae94?style=flat-square" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Version-1.2.0-6fae94?style=flat-square" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20GTA%20V%20Legacy-6fae94?style=flat-square" alt="Platform: Windows / GTA V Legacy">
+  <img src="https://img.shields.io/badge/Docs-GitHub%20Pages-6fae94?style=flat-square" alt="Documentation">
 </p>
+
+<p align="center">
+  <a href="README.md">简体中文</a> | <a href="README.en.md">English</a> | <a href="https://hunter-lies.github.io/AsterUI/">文档站</a>
+</p>
+
+<table>
+<tr>
+<td width="230" valign="top"><img src="assets/demo-console.png" width="210" alt="Demo 控制台"></td>
+<td valign="top">
 
 面向 **GTA V PC 传承版单机剧情模式（Windows）** 的本地 HTML/CSS/JavaScript UI 运行时。AsterUI 负责页面、CEF 渲染、输入和 JSON 通讯；ASI/RPH 插件负责显示页面和执行游戏功能。
 
 1.2.0 起界面引擎运行在游戏进程内，通过 GPU 共享纹理直接把页面绘制到游戏画面：点击到显示的平均延迟约 14-16ms，画面清晰、操作跟手，并针对多显卡/混合显卡笔记本做了兼容与自动回退。
 
 Demo 支持独占全屏、无边框全屏和窗口模式。
+
+</td>
+</tr>
+</table>
 
 ## 特性
 

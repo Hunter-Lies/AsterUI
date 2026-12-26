@@ -1,20 +1,36 @@
-# AsterUI
+<p align="center">
+  <img src="assets/logo.png" width="96" alt="AsterUI">
+</p>
 
-[Chinese](README.md) | [English](README.en.md) | [Documentation](https://hunter-lies.github.io/AsterUI/en/)
+<h1 align="center">AsterUI</h1>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-6fae94)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-6fae94)](CHANGELOG.md)
-[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-6fae94)](https://hunter-lies.github.io/AsterUI/en/)
+<p align="center">Local HTML UI runtime for GTA V Legacy — in-process CEF + GPU shared texture</p>
 
 <p align="center">
-  <img src="assets/demo-console.png" alt="AsterUI Demo Console" width="100%">
+  <img src="https://img.shields.io/badge/License-MIT-6fae94?style=flat-square" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Version-1.2.0-6fae94?style=flat-square" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20GTA%20V%20Legacy-6fae94?style=flat-square" alt="Platform: Windows / GTA V Legacy">
+  <img src="https://img.shields.io/badge/Docs-GitHub%20Pages-6fae94?style=flat-square" alt="Documentation">
 </p>
+
+<p align="center">
+  <a href="README.md">Chinese</a> | <a href="README.en.md">English</a> | <a href="https://hunter-lies.github.io/AsterUI/en/">Documentation</a>
+</p>
+
+<table>
+<tr>
+<td width="230" valign="top"><img src="assets/demo-console.png" width="210" alt="Demo console"></td>
+<td valign="top">
 
 Local HTML/CSS/JavaScript UI runtime for **GTA V Legacy Edition, Story Mode on Windows**. AsterUI owns pages, CEF rendering, input, and the JSON bridge; ASI/RPH plugins handle page launch and game actions.
 
 Since 1.2.0 the engine runs in-process inside the game and draws pages through a GPU shared texture: about 14-16 ms click-to-pixel latency, crisp output, and multi-GPU / hybrid laptop hardening with automatic fallback.
 
 The demo supports exclusive fullscreen, borderless fullscreen, and windowed mode.
+
+</td>
+</tr>
+</table>
 
 ## Highlights
 
