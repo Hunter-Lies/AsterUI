@@ -606,11 +606,22 @@ void BrowserManager::Notify(const std::string& json) {
 
 void BrowserManager::BrowserClosed(uint32_t id, CefRefPtr<CefBrowser> browser) {
     auto iterator = browsers_.find(id);
-    if (iterator != browsers_.end() &&
-        iterator->second->browser && browser &&
-        iterator->second->browser != browser) {
-        // A replacement browser (software fallback) already took over; ignore
-        // the stale close notification from the previous one.
+    if (iterator == browsers_.end()) {
+        return;
+    }
+    const auto& state = iterator->second;
+    if (!state->browser) {
+        // Software fallback: the replacement browser is still being created
+        // (or the old browser closes before the new OnAfterCreated arrives).
+        // Never erase the pending state/frames/clients for the old instance.
+        Log::Info(
+            "browser " + std::to_string(id) +
+            " old instance closed (replacement pending)");
+        return;
+    }
+    if (browser && state->browser != browser) {
+        // A replacement browser already took over; ignore the stale close
+        // notification from the previous one.
         return;
     }
     {

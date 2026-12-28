@@ -1043,8 +1043,20 @@ bool IngestSharedTexture(uint32_t browser, void* sharedHandle, int cefColorType)
         texture.MipLevels = 1;
         texture.SampleDesc.Count = 1;
         texture.SampleDesc.Quality = 0;
-        if (FAILED(g_bridgeDevice->CreateTexture2D(&texture, nullptr, &target.copyTexture))) {
-            Log::Warn("shared bridge: cannot create shared copy texture");
+        const HRESULT copyCreated =
+            g_bridgeDevice->CreateTexture2D(&texture, nullptr, &target.copyTexture);
+        if (FAILED(copyCreated)) {
+            char message[256] = {};
+            std::snprintf(
+                message,
+                sizeof(message),
+                "shared bridge: cannot create shared copy texture "
+                "(HRESULT=0x%08X %ux%u format=%u)",
+                static_cast<unsigned int>(copyCreated),
+                description.Width,
+                description.Height,
+                static_cast<unsigned int>(format));
+            Log::Warn(message);
             return false;
         }
         target.copyTexture.As(&target.copyKeyed);

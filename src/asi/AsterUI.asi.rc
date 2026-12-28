@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "HunterLies"
             VALUE "FileDescription", "AsterUI ASI Runtime"
-            VALUE "FileVersion", "1.2.1.0"
+            VALUE "FileVersion", "1.2.2.0"
             VALUE "InternalName", "AsterUI"
             VALUE "LegalCopyright", "Copyright (C) 2026 HunterLies / AsterUI Contributors"
             VALUE "OriginalFilename", "AsterUI.asi"
             VALUE "ProductName", "AsterUI"
-            VALUE "ProductVersion", "1.2.1.0"
+            VALUE "ProductVersion", "1.2.2.0"
             VALUE "Comments", "AsterUI in-game UI runtime"
         END
     END

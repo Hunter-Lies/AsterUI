@@ -2,6 +2,13 @@
 
 [中文](changelog.md) | [English](en/changelog.md)
 
+## 1.2.2 — 软件帧回退修复
+
+### 修复
+
+- 修复软件帧回退竞态：旧浏览器关闭通知先于替换浏览器创建到达时，会误删重建中的浏览器状态，导致后续 `state/event` 命令被拒绝、HUD 不显示（Intel Arc 上共享纹理创建失败时触发）。
+- 共享纹理创建失败日志补充 HRESULT、尺寸与 DXGI 格式。
+
 ## 1.2.1 — ScriptHookV Present 回调
 
 ### 修复

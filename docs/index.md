@@ -57,7 +57,10 @@ window.addEventListener("asterui:ready", () => {
 });
 ```
 
-## 1.2.1 新特性
+## 1.2.2 新特性
+
+- 修复软件帧回退竞态，Intel Arc 等共享纹理不可用的显卡上 HUD 也能正常显示。
+- 绘制固定由 ScriptHookV 的 present 回调驱动，移除自建 DXGI Present 钩子，修复与 ReShade 6.8（`d3d12.dll`）+ QuantV 的启动崩溃。
 
 - 绘制固定由 ScriptHookV 的 present 回调驱动，移除自建 DXGI Present 钩子，修复与 ReShade 6.8（`d3d12.dll`）+ QuantV 的启动崩溃。
 - 界面引擎进程内运行，直通显卡共享纹理渲染：画面更清晰、操作更跟手。

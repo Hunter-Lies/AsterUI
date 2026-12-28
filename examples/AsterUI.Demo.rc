@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "HunterLies"
             VALUE "FileDescription", "AsterUI Demo Plugin"
-            VALUE "FileVersion", "1.2.1.0"
+            VALUE "FileVersion", "1.2.2.0"
             VALUE "InternalName", "AsterUI.Demo"
             VALUE "LegalCopyright", "Copyright (C) 2026 HunterLies / AsterUI Contributors"
             VALUE "OriginalFilename", "AsterUI.Demo.asi"
             VALUE "ProductName", "AsterUI"
-            VALUE "ProductVersion", "1.2.1.0"
+            VALUE "ProductVersion", "1.2.2.0"
             VALUE "Comments", "AsterUI public demo plugin"
         END
     END

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 - Shared-texture fallback fix
+
+- Fixed the software-frame fallback race: when the old browser closed before the replacement browser finished creating, its close notification erased the rebuilt browser from the manager. Subsequent state/event commands were rejected and the HUD stayed invisible (observed on Intel Arc with shared-texture creation failure).
+- Shared copy texture creation failures now log the HRESULT, texture size and DXGI format.
+
 ## 1.2.1 - ScriptHookV Present callback
 
 - Present is now always driven by the ScriptHookV present callback (`presentHook` defaults to and is fixed at `shv`).

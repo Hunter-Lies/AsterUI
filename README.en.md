@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-MIT-6fae94?style=flat-square" alt="License: MIT">
-  <img src="https://img.shields.io/badge/Version-1.2.1-6fae94?style=flat-square" alt="Version 1.2.1">
+  <img src="https://img.shields.io/badge/Version-1.2.2-6fae94?style=flat-square" alt="Version 1.2.2">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20GTA%20V%20Legacy-6fae94?style=flat-square" alt="Platform: Windows / GTA V Legacy">
   <img src="https://img.shields.io/badge/Docs-GitHub%20Pages-6fae94?style=flat-square" alt="Documentation">
 </p>

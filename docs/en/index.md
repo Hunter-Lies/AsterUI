@@ -57,7 +57,10 @@ window.addEventListener("asterui:ready", () => {
 });
 ```
 
-## What's new in 1.2.1
+## What's new in 1.2.2
+
+- Fixed the software-frame fallback race so the HUD displays correctly on GPUs where shared textures are unavailable, such as Intel Arc.
+- Drawing is now always driven by the ScriptHookV present callback; the self-installed DXGI Present hook was removed, fixing startup crashes with ReShade 6.8 (`d3d12.dll`) + QuantV.
 
 - Drawing is now always driven by the ScriptHookV present callback; the self-installed DXGI Present hook was removed, fixing startup crashes with ReShade 6.8 (`d3d12.dll`) + QuantV.
 - The UI engine runs in-process with GPU shared-texture rendering: sharper output and more responsive interaction.

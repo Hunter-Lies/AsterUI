@@ -2,6 +2,13 @@
 
 [中文](../changelog.md) | [English](changelog.md)
 
+## 1.2.2 — Software-frame fallback fix
+
+### Fixed
+
+- Fixed a software-frame fallback race where the old browser's close notification arrived before the replacement browser finished creating and erased the rebuilt browser state; subsequent `state`/`event` commands were rejected and the HUD was invisible (seen on Intel Arc when shared-texture creation failed).
+- Shared copy texture creation failures now log the HRESULT, size and DXGI format.
+
 ## 1.2.1 — ScriptHookV Present callback
 
 ### Fixed
