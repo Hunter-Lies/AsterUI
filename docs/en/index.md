@@ -57,11 +57,11 @@ window.addEventListener("asterui:ready", () => {
 });
 ```
 
-## What's new in 1.2.0
+## What's new in 1.2.1
 
-- The UI engine now runs in-process with GPU shared-texture rendering: sharper output and more responsive interaction.
+- Drawing is now always driven by the ScriptHookV present callback; the self-installed DXGI Present hook was removed, fixing startup crashes with ReShade 6.8 (`d3d12.dll`) + QuantV.
+- The UI engine runs in-process with GPU shared-texture rendering: sharper output and more responsive interaction.
 - Click-to-pixel latency drops from about 18-26 ms to about 14-16 ms, and UI frames follow the game present rate (up to 240).
-- New self-installed Present hook; the ScriptHookV present callback remains available as a compatibility mode.
 - Fixed dropped rapid clicks, UI slowing down after repeated clicks, and leaked resources after closing pages.
 - Hardened for multi-GPU and hybrid laptops, with automatic software-frame fallback.
 - Added optional `latencyProbe` / `latencyPage` diagnostics (off by default).
