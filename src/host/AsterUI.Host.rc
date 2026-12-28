@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "HunterLies"
             VALUE "FileDescription", "AsterUI CEF Subprocess"
-            VALUE "FileVersion", "1.2.0.0"
+            VALUE "FileVersion", "1.2.1.0"
             VALUE "InternalName", "AsterUI.Host"
             VALUE "LegalCopyright", "Copyright (C) 2026 HunterLies / AsterUI Contributors"
             VALUE "OriginalFilename", "AsterUI.Host.exe"
             VALUE "ProductName", "AsterUI"
-            VALUE "ProductVersion", "1.2.0.0"
+            VALUE "ProductVersion", "1.2.1.0"
             VALUE "Comments", "AsterUI CEF subprocess executable"
         END
     END

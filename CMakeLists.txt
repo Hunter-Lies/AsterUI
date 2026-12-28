@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(AsterUI VERSION 1.2.0 LANGUAGES CXX)
+project(AsterUI VERSION 1.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -70,7 +70,6 @@ add_library(AsterUI SHARED
     src/asi/input.cpp
     src/asi/nui.cpp
     src/asi/nui_browser.cpp
-    src/asi/present_hook.cpp
     src/asi/renderer.cpp
     src/host/app.cpp
     src/host/ui_scheme.cpp

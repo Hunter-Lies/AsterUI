@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-MIT-6fae94?style=flat-square" alt="License: MIT">
-  <img src="https://img.shields.io/badge/Version-1.2.0-6fae94?style=flat-square" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/Version-1.2.1-6fae94?style=flat-square" alt="Version 1.2.1">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20GTA%20V%20Legacy-6fae94?style=flat-square" alt="Platform: Windows / GTA V Legacy">
   <img src="https://img.shields.io/badge/Docs-GitHub%20Pages-6fae94?style=flat-square" alt="Documentation">
 </p>
@@ -31,7 +31,7 @@ Demo 支持独占全屏、无边框全屏和窗口模式。
 
 - **进程内 CEF**：`AsterUI.asi` 在游戏进程内启动 CEF，`AsterUI.Host.exe` 仅作为 CEF 子进程入口。
 - **GPU 共享纹理**：CEF 合成结果经共享纹理交给游戏 D3D11 设备绘制；不可用时自动回退软件帧。
-- **自建 Present 钩子**：支持 `presentHook: "shv"` 兼容模式。
+- **ScriptHookV Present 回调**：由 ScriptHookV 的绘制回调驱动，不安装自建 DXGI 钩子，与 ReShade / QuantV 兼容。
 - **低延迟跟手**：界面刷新跟随游戏 Present（最高 240 FPS），快速连续点击不丢失。
 - **本地优先**：页面从 `AsterUI/ui` 加载本地相对路径资源。
 

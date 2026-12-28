@@ -2,7 +2,7 @@
   "maxFps": 240,
   "uiGpu": true,
   "sharedTexture": true,
-  "presentHook": "self",
+  "presentHook": "shv",
   "maxBrowsers": 8,
   "latencyProbe": false,
   "latencyPage": false,

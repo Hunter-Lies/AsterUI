@@ -19,7 +19,7 @@ on startup (`config: maxFps=...`).
   "maxFps": 240,
   "uiGpu": true,
   "sharedTexture": true,
-  "presentHook": "self",
+  "presentHook": "shv",
   "maxBrowsers": 8,
   "latencyProbe": false,
   "latencyPage": false,
@@ -34,7 +34,7 @@ on startup (`config: maxFps=...`).
 | `maxFps` | number 1-240 | `60` (recommended `240`) | Upper bound for CEF compositing rate. UI frames are driven by the game Present and never exceed the game frame rate. |
 | `uiGpu` | boolean | `false` (recommended `true`) | Enable CEF GPU compositing. When off, every page uses software frames. |
 | `sharedTexture` | boolean | `true` | With `uiGpu` on, prefer GPU shared-texture rendering; failures fall back to software frames automatically. |
-| `presentHook` | `"self"` / `"shv"` | `"self"` | `"self"` installs AsterUI's own Present hook; `"shv"` uses the ScriptHookV present callback (compatibility mode). |
+| `presentHook` | `"shv"` | `"shv"` | Always uses the ScriptHookV present callback to trigger drawing; the self-installed DXGI Present hook is no longer used. Kept for compatibility with older configs. |
 | `maxBrowsers` | number 1-8 | `8` | Maximum number of live pages. |
 | `latencyProbe` | boolean | `false` | Log a latency / frame-rate summary (`latency: ...`) every 2 seconds for profiling. |
 | `latencyPage` | boolean | `false` | Automatically open `ui/latency-test/index.html` after startup. |
@@ -46,8 +46,7 @@ on startup (`config: maxFps=...`).
   and the other CEF runtime files, and the `ui/` page directory.
 - Raising `maxFps` cannot make the UI faster than the game: when the game
   hitches, UI updates pause with the game Present as well.
-- Coexistence with ReShade installed as a `d3d12.dll` proxy is verified on GTA V
-  Legacy. If another overlay conflicts with the self-installed hook, try
-  `"presentHook": "shv"`.
+- Drawing is driven by the ScriptHookV present callback and coexists with
+  ReShade installed as a `d3d12.dll` proxy and with QuantV.
 - When using LSPDFR, set `Networking.DisableDiscordRichPresence = true` in
   `lspdfr/lspdfr.ini`.

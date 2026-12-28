@@ -1,6 +1,6 @@
-# AsterUI 1.2.0
+# AsterUI 1.2.1
 
-进程内 CEF 引擎与 GPU 共享纹理渲染。
+进程内 CEF 引擎与 GPU 共享纹理渲染；绘制改用 ScriptHookV Present 回调。
 
 ## 游戏支持
 
@@ -22,7 +22,7 @@
 - 界面引擎改为运行在游戏进程内，使用 GPU 共享纹理直接渲染到游戏画面。
 - 界面更清晰、操作更跟手；点击到显示的平均延迟由约 18-26ms 降至约 14-16ms。
 - 界面刷新跟随游戏画面，最高 240 FPS。
-- 新增自建 Present 钩子，不依赖脚本钩子的绘制回调；保留兼容模式（`presentHook` 设为 `shv`）。
+- 绘制固定由 ScriptHookV 的 present 回调驱动，不再安装自建 DXGI Present 钩子，也不再创建哑交换链或改写 DXGI vtable（修复与 ReShade 6.8 `d3d12.dll` + QuantV 的启动崩溃）。
 - 修复快速连续点击时第二次点击无响应的问题。
 - 修复连续点击后界面越来越慢、掉帧卡顿的问题。
 - 修复关闭页面后资源未及时释放的问题。
@@ -34,7 +34,7 @@
 ## 已知兼容性
 
 - 使用 LSPDFR 时，请在 `lspdfr/lspdfr.ini` 中设置 `Networking.DisableDiscordRichPresence = true`。
-- 已与以 `d3d12.dll` 代理方式安装的 ReShade 6.8 在 GTA V 传承版上验证共存。
+- 已与以 `d3d12.dll` 代理方式安装的 ReShade 6.8 + QuantV 在 GTA V 传承版上验证共存。
 
 ## 演示
 

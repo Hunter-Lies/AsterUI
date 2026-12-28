@@ -1,73 +1,33 @@
 #include "asi/api.h"
 #include "asi/input.h"
-#include "asi/present_hook.h"
 #include "asi/renderer.h"
 #include "common/log.h"
-
-#include <nlohmann/json.hpp>
 
 #include "main.h"
 
 #include <windows.h>
 
 #include <atomic>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 
 namespace {
 
 HMODULE g_module = nullptr;
 std::atomic<bool> g_fallbackRegistered{false};
 
-// Only used when the self-installed swap-chain hook is unavailable.
 void OnPresent(void* swapChain) {
     asterui::api::Tick();
     asterui::input::EnsureWindow(swapChain);
     asterui::renderer::Present(swapChain);
 }
 
-bool UseSelfPresentHook() {
-    wchar_t path[MAX_PATH * 4] = {};
-    const DWORD length = GetModuleFileNameW(
-        g_module, path, static_cast<DWORD>(std::size(path)));
-    if (length == 0 || length >= std::size(path)) {
-        return true;
-    }
-    const std::filesystem::path config =
-        std::filesystem::path(std::wstring(path, length)).parent_path() /
-        L"AsterUI" / L"AsterUI.json";
-    std::ifstream file(config, std::ios::binary);
-    if (!file) {
-        return true;
-    }
-    try {
-        nlohmann::json value;
-        file >> value;
-        const std::string mode = value.value("presentHook", "self");
-        if (mode == "shv") {
-            asterui::Log::Info("config: presentHook=shv (using ScriptHookV present callback)");
-            return false;
-        }
-    } catch (...) {
-    }
-    return true;
-}
-
 DWORD WINAPI InitThread(LPVOID) {
-    if (UseSelfPresentHook()) {
-        if (!asterui::present::Install()) {
-            Sleep(500);
-        }
-        if (!asterui::present::Install()) {
-            asterui::Log::Warn(
-                "self present hook unavailable; falling back to ScriptHookV present callback");
-        }
-    }
-    if (!asterui::present::IsInstalled()) {
-        presentCallbackRegister(&OnPresent);
-        g_fallbackRegistered.store(true);
-    }
+    // Present is always driven by the ScriptHookV present callback.
+    // The previous self-installed DXGI swap-chain hook created a dummy
+    // swap chain and patched the DXGI vtable, which crashed in combination
+    // with ReShade 6.8's d3d12.dll proxy, so it is no longer used.
+    presentCallbackRegister(&OnPresent);
+    g_fallbackRegistered.store(true);
+    asterui::Log::Info("present hook: shv (using ScriptHookV present callback)");
     return 0;
 }
 
@@ -97,7 +57,6 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         if (g_fallbackRegistered.exchange(false)) {
             presentCallbackUnregister(&OnPresent);
         }
-        asterui::present::Uninstall();
         asterui::api::Shutdown();
         asterui::input::Shutdown();
         asterui::renderer::Shutdown();

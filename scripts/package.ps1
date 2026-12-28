@@ -74,7 +74,7 @@ foreach ($artifact in $runtimeArtifacts) {
 }
 
 $manifest = [System.Collections.Generic.List[string]]::new()
-$manifest.Add('AsterUI 1.2.0 engine package')
+$manifest.Add('AsterUI 1.2.1 engine package')
 $manifest.Add('Generated: ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))
 $manifest.Add('')
 Get-ChildItem -LiteralPath $dist -Recurse -File |

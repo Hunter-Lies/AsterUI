@@ -9,10 +9,9 @@ The Enhanced Edition is not supported.
 
 ```text
 GTA5.exe (game process)
- ├─ ScriptHookV (optional Present callback in compatibility mode)
+ ├─ ScriptHookV (Present callback)
  └─ AsterUI.asi (in-process UI engine)
       ├─ embedded CEF browser process (windowless OSR + external BeginFrame)
-      ├─ self-installed DXGI swap-chain Present hook
       ├─ GPU shared-texture bridge (private D3D11 device + keyed-mutex texture)
       ├─ software-frame fallback (FrameStore -> dynamic texture upload)
       └─ input routing (game window WndProc)
@@ -37,8 +36,8 @@ AsterUI.Host.exe (CEF subprocess: renderer / gpu-process / utility)
    through `OnAcceleratedPaint`.
 3. AsterUI opens that texture on a private D3D11 device created on the game's
    adapter and copies it into a keyed-mutex shared texture.
-4. The Present hook opens the shared texture on the game device, locks it, draws
-   it into the game back buffer, and restores the game's D3D state.
+4. The ScriptHookV Present callback opens the shared texture on the game device,
+   locks it, draws it into the game back buffer, and restores the game's D3D state.
 
 UI frames follow the game present cadence. Click-to-pixel latency is roughly
 14-16 ms.
@@ -53,10 +52,9 @@ UI stays visible.
 
 ## Hooks and fallback
 
-- By default AsterUI installs its own DXGI swap-chain vtable Present/Present1
-  hook and does not depend on the ScriptHookV present callback.
-- With `"presentHook": "shv"`, or when the self-installed hook fails, drawing is
-  triggered through the ScriptHookV present callback instead.
+- Drawing is always triggered through the ScriptHookV present callback. AsterUI
+  no longer installs its own DXGI swap-chain Present hook, creates a dummy swap
+  chain, or patches the DXGI vtable.
 - Only the game's own swap chain is handled. Auxiliary Rockstar helper windows
   (`RGSCD3D*_TEMPWINDOW` / `TEMPWINDOW`) and hidden helper windows are ignored;
   the input hook binds to the game window only.

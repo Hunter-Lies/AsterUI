@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-MIT-6fae94?style=flat-square" alt="License: MIT">
-  <img src="https://img.shields.io/badge/Version-1.2.0-6fae94?style=flat-square" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/Version-1.2.1-6fae94?style=flat-square" alt="Version 1.2.1">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20GTA%20V%20Legacy-6fae94?style=flat-square" alt="Platform: Windows / GTA V Legacy">
   <img src="https://img.shields.io/badge/Docs-GitHub%20Pages-6fae94?style=flat-square" alt="Documentation">
 </p>
@@ -31,7 +31,7 @@ The demo supports exclusive fullscreen, borderless fullscreen, and windowed mode
 
 - **In-process CEF**: `AsterUI.asi` starts CEF inside the game process; `AsterUI.Host.exe` is only the CEF subprocess entry.
 - **GPU shared texture**: CEF frames reach the game's D3D11 device through a shared texture, with automatic software-frame fallback.
-- **Self-installed Present hook**: `presentHook: "shv"` remains as a compatibility mode.
+- **ScriptHookV Present callback**: drawing is driven by ScriptHookV's present callback, with no self-installed DXGI hook; compatible with ReShade / QuantV.
 - **Low latency**: UI frames follow the game Present (up to 240 FPS); rapid clicks are not dropped.
 - **Local first**: pages load relative local assets from `AsterUI/ui`.
 

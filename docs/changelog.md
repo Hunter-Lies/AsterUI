@@ -2,6 +2,13 @@
 
 [中文](changelog.md) | [English](en/changelog.md)
 
+## 1.2.1 — ScriptHookV Present 回调
+
+### 修复
+
+- 绘制改为固定由 ScriptHookV 的 present 回调驱动，移除自建 DXGI 交换链 Present/Present1 钩子；不再创建哑交换链或改写 DXGI vtable，修复与 ReShade 6.8（`d3d12.dll` 代理）+ QuantV 的启动崩溃。
+- `presentHook` 默认值改为 `"shv"`；进程内 CEF 与 GPU 共享纹理渲染保持不变。
+
 ## 1.2.0 — 进程内引擎与 GPU 共享纹理渲染
 
 ### 新特性

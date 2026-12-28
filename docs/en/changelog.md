@@ -2,6 +2,13 @@
 
 [中文](../changelog.md) | [English](changelog.md)
 
+## 1.2.1 — ScriptHookV Present callback
+
+### Fixed
+
+- Drawing is now always driven by the ScriptHookV present callback. Removed the self-installed DXGI swap-chain Present/Present1 hook; it no longer creates a dummy swap chain or patches the DXGI vtable, fixing startup crashes with ReShade 6.8 (`d3d12.dll` proxy) + QuantV.
+- `presentHook` now defaults to `"shv"`; in-process CEF and GPU shared-texture rendering are unchanged.
+
 ## 1.2.0 — In-process engine and GPU shared-texture rendering
 
 ### New

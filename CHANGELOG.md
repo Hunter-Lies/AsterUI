@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 - ScriptHookV Present callback
+
+- Present is now always driven by the ScriptHookV present callback (`presentHook` defaults to and is fixed at `shv`).
+- Removed the self-installed DXGI swap-chain Present/Present1 hook, which created a dummy swap chain and patched the DXGI vtable and crashed with ReShade 6.8's `d3d12.dll` proxy + QuantV.
+- In-process CEF and GPU shared-texture rendering are unchanged.
+
 ## 1.2.0 - In-process engine and GPU shared-texture rendering
 
 - Moved the CEF browser process into AsterUI.asi (the game process); AsterUI.Host.exe is now only the CEF renderer / GPU / utility subprocess.
